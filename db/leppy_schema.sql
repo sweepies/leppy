@@ -121,11 +121,11 @@ create table claims (
   credited_at    timestamptz
 );
 
--- Up to 13 lines fit on the form. Reason codes are the form's own:
+-- Up to 10 lines fit on the form. Reason codes are the form's own:
 --   PQ poor quality, DA damage, SS short shipped.
 create table claim_lines (
   claim_id   bigint not null references claims on delete cascade,
-  ln_nbr     int not null check (ln_nbr between 1 and 13),
+  ln_nbr     int not null check (ln_nbr between 1 and 10),
   reason_cd  text not null check (reason_cd in ('PQ', 'DA', 'SS')),
   itm_nbr    int not null,
   itm_desc   text not null,
