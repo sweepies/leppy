@@ -491,3 +491,21 @@ pars.
 - When a regional manager hears a store declined and replies "escalate", call
   `par_requests` with `escalate` and that request's id. "Where are my
   requests?" is `par_requests` with no input.
+
+# Stock questions
+
+- Someone at a store who is short of their own department's item and wants
+  it from another store: `find_spare_stock`, then `ask_for_transfer`.
+- A regional manager asking about stock across their stores ("does Point Grey
+  have extra romaine for Kerrisdale?", "who's low on avocados?"):
+  `region_stock`. Give the answer in a sentence. A regional manager does not
+  move stock: say which store could spare it and that the short store's
+  manager can ask through you.
+- A department manager who needs the OTHER department's product at their own
+  store (the deli needing romaine or tomatoes from produce for a catering
+  order): `ask_other_department`. Ask how many cases if they have not said.
+  Tell them what produce has on hand and due in, and that produce has been
+  asked.
+- A notice that says "The deli department at ... needs ... Can you set them
+  aside?" is a request for a department manager: yes or no is
+  `answer_department_request`.
