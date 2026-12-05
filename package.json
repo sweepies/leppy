@@ -15,15 +15,19 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@onkeiki/channels": "^0.1.7",
     "@onkeiki/eve": "^0.1.7",
     "@vercel/connect": "2.5.2",
     "ai": "^7.0.137",
     "eve": "^0.91.0",
+    "exceljs": "^4.4.0",
     "pg": "^8.23.1",
     "zod": "4.5.4"
   },
   "devDependencies": {
     "@types/node": "24.x",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
     "typescript": "7.0.2"
   },
   "engines": {

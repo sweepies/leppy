@@ -32,3 +32,17 @@ run = "node scripts/db.mjs reset-legacy"
 [tasks."samples:build"]
 description = "Bundle the files in assets/ that the /samples page serves into agent/lib/sample-files.ts"
 run = "node scripts/build-samples.mjs"
+
+[tasks.tool]
+description = "Run one of Leppy's tools as a given person against the real databases: mise run tool -- <name> '<json>' --as <phone>"
+secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED", "LEGACY_DATABASE_URL", "KEIKI_API_KEY"]
+run = "pnpm exec tsx scripts/try-tool.ts"
+
+[tasks."test:cleanup"]
+description = "Remove test people (phones starting +1999555) and everything they created from Leppy's database"
+secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+run = "node scripts/db.mjs test-cleanup"
+
+[tasks.check]
+description = "Typecheck the project"
+run = "pnpm exec tsc"

@@ -81,7 +81,27 @@ async function setup() {
   catch (e) { console.log('read-only role refused on Leppy database:', e.message) }
 }
 
-const commands = { setup, 'reset-leppy': resetLeppy, 'reset-legacy': resetLegacy }
+// Removes test people (phones starting +1999555) and what they created.
+async function testCleanup() {
+  await run(adminUrl, async (c) => {
+    const t = "(select id from users where phone like '+1999555%')"
+    await c.query(`delete from notifications where user_id in ${t}`)
+    await c.query(`delete from directive_acks where user_id in ${t}`)
+    await c.query(`delete from directive_acks where directive_id in (select id from directives where created_by in ${t})`)
+    await c.query(`delete from directives where created_by in ${t}`)
+    await c.query(`delete from claims where submitted_by in ${t}`)
+    await c.query(`update claims set decided_by = null, decided_at = null, status = 'pending_rm', sent_to_ap_at = null where decided_by in ${t}`)
+    await c.query(`delete from production_logs where submitted_by in ${t}`)
+    await c.query(`delete from par_sheets where submitted_by in ${t}`)
+    await c.query(`delete from invoices where submitted_by in ${t}`)
+    await c.query(`delete from reminders where user_id in ${t}`)
+    await c.query(`delete from saved_queries where created_by in ${t}`)
+    const r = await c.query(`delete from users where phone like '+1999555%'`)
+    console.log('removed', r.rowCount, 'test people and their records')
+  })
+}
+
+const commands = { setup, 'reset-leppy': resetLeppy, 'reset-legacy': resetLegacy, 'test-cleanup': testCleanup }
 const command = commands[process.argv[2]]
 if (!command) throw new Error(`usage: db.mjs ${Object.keys(commands).join(' | ')}`)
 await command()

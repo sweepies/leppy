@@ -38,7 +38,8 @@ create table users (
   is_gm      boolean not null default false,   -- may run game-master commands
   is_bot     boolean not null default false,   -- seeded, never messaged
   timezone   text not null default 'America/Vancouver',
-  joined_at  timestamptz not null default now()
+  joined_at  timestamptz not null default now(),
+  last_seen_at timestamptz                    -- last time they texted Leppy
 );
 
 -- Anything sent down the chain: a task, a goal for a period, or a policy change.
@@ -55,6 +56,7 @@ create table directives (
   audience_dept_cd  text,
   starts_on         date not null default current_date,
   due_on            date,
+  urgent            boolean not null default false, -- sent at once, e.g. a recall
   cancelled_at      timestamptz,
   created_at        timestamptz not null default now()
 );
@@ -82,7 +84,9 @@ create table invoices (
   total_amt     numeric(11,2),
   image_ref     text,                          -- where the photo is stored
   submitted_by  bigint not null references users,
-  created_at    timestamptz not null default now()
+  created_at    timestamptz not null default now(),
+  -- The same invoice photographed twice is one invoice.
+  unique (org_id, str_nbr, vnd_id, invoice_nbr)
 );
 
 create table invoice_lines (
@@ -135,6 +139,22 @@ create table claim_lines (
   primary key (claim_id, ln_nbr)
 );
 
+-- One row per par sheet: a store's department for one week. The same sheet is
+-- photographed again as the week fills in, so later photos update this row.
+create table par_sheets (
+  id            bigint generated always as identity primary key,
+  org_id        bigint not null references orgs,
+  str_nbr       int not null,
+  dept_cd       text not null,
+  week_of       date not null,                 -- the Monday
+  submissions   int not null default 1,        -- how many photos have been read
+  last_image    text,
+  submitted_by  bigint references users,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (org_id, str_nbr, dept_cd, week_of)
+);
+
 -- End-of-day production sheets, read from a photo: how many of each item the
 -- team was meant to make (par) and how many they made.
 create table production_logs (
@@ -147,8 +167,11 @@ create table production_logs (
   par_qty       int not null,
   made_qty      int not null,
   image_ref     text,
+  sheet_id      bigint references par_sheets,
   submitted_by  bigint references users,
   created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  -- One figure per store, day and item, however many times a sheet is sent.
   unique (org_id, str_nbr, prod_date, itm_nbr)
 );
 
@@ -176,7 +199,26 @@ create table reminders (
   created_at  timestamptz not null default now()
 );
 
+-- Everything Leppy needs to tell someone without being asked. A row is the
+-- truth; the text message is a best effort, because Keiki refuses more than
+-- three sends to a person between their replies. Unseen rows are read out on
+-- the person's next turn.
+create table notifications (
+  id          bigint generated always as identity primary key,
+  user_id     bigint not null references users,
+  kind        text not null,                   -- 'claim_pending', 'claim_decided', 'directive', ...
+  ref         text,                            -- e.g. 'claim:7', 'directive:3'
+  body        text not null,                   -- the message, ready to send
+  urgent      boolean not null default false,
+  created_at  timestamptz not null default now(),
+  sent_at     timestamptz,                     -- when a text was actually sent
+  seen_at     timestamptz                      -- when the person next heard about it
+);
+create index notifications_unseen on notifications (user_id) where seen_at is null;
+
 create index users_slot       on users (slot_id) where not is_bot;
+-- One open claim per invoice: a second report adds lines to it.
+create unique index claims_open_invoice on claims (org_id, str_nbr, vnd_id, invoice_nbr) where status = 'pending_rm' and invoice_nbr is not null;
 create index claims_status    on claims (org_id, rgn_cd, status);
 create index claims_vendor    on claims (org_id, vnd_id, submitted_at);
 create index claim_lines_item on claim_lines (itm_nbr, reason_cd);
