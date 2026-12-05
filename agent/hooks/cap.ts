@@ -19,7 +19,7 @@ export default defineHook({
       // Cards take a few seconds to draw. Saying so here, before the model has
       // even been asked, is as early as Leppy can speak. briefing_cards sends the
       // same acknowledgement under the same key, so the person gets it once.
-      if (/\bcards?\b/i.test(turnText(ctx.turn))) void acknowledge(ctx, "cards", "Putting your cards together.");
+      const ack = /\bcards?\b/i.test(turnText(ctx.turn)) ? acknowledge(ctx, "cards", "Putting your cards together.") : null;
       // Every message from anyone also moves the watch clock along.
       void tickWatches();
       const phone = ctx.session.auth.current?.principalId;
@@ -29,6 +29,8 @@ export default defineHook({
       // my_status creates it.
       // The same query hands the person to the first model call of the turn (lib/caller.ts).
       const u = await countTurn(phone);
+      // The acknowledgement was sent alongside the query above; wait for it so it is not cut off.
+      await ack;
       if (!u || u.is_gm || u.turns <= CAP) return;
       const keiki = turnClient(ctx);
       if (keiki) {
