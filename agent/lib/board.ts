@@ -36,7 +36,6 @@ import { listReminders } from "./reminders";
 import { regionStock } from "./stock";
 import { coverWords, myTransfers, positions, resolveItem } from "./transfers";
 import { wasteAudit } from "./waste-audit";
-import { listWatches } from "./watches";
 
 import claim_patterns from "../tools/claim_patterns";
 import claims_waiting from "../tools/claims_waiting";
@@ -461,9 +460,9 @@ export async function boardFor(user: User & { turns?: number }): Promise<Row> {
   const store = user.str_nbr == null ? null : { number: Number(user.str_nbr), name: stores.get(Number(user.str_nbr))?.name ?? `Store ${user.str_nbr}` };
   const region = { code: user.rgn_cd, name: regions.get(user.rgn_cd) ?? user.rgn_cd };
   const words = describeRole(user);
-  const [needsYou, watches, view, gm] = await Promise.all([
+  // Watches are left to the texts: listing them marks a tripped one as already told, which the board must not do.
+  const [needsYou, view, gm] = await Promise.all([
     block("What needs you", () => needs(user)),
-    block("The watches", async () => ({ source: "leppy" satisfies Source, ...(await listWatches(user)) })),
     job === "produce_manager" ? produceManager(user) : job === "deli_manager" ? deliManager(user) : job === "store_manager" ? storeManager(user) : job ? regionalManager(user) : Promise.resolve({}),
     user.is_gm ? gameMaster(user, stores) : null,
   ]);
@@ -485,7 +484,6 @@ export async function boardFor(user: User & { turns?: number }): Promise<Row> {
     story: { date: storyToday().date, says: storyTime() },
     ask: { chips: job ? CHIPS[job] : [], over_cap: !user.is_gm && (user.turns ?? 0) >= TURN_CAP, over_cap_says: OVER_CAP },
     needs: needsYou,
-    watches,
     view,
     gm,
   };

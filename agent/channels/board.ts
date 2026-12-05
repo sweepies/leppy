@@ -90,7 +90,7 @@ const ACTIONS: Record<string, (p: Press) => [tool: string, input: Row] | null> =
   par_request_yes: (p) => (whole(p.id) ? ["answer_par_request", { request_id: whole(p.id), answer: "yes" }] : null),
   par_request_no: (p) => (whole(p.id) ? ["answer_par_request", { request_id: whole(p.id), answer: "no", note: words(p.note, 200) }] : null),
   escalate_par_request: (p) => (whole(p.id) ? ["par_requests", { escalate: whole(p.id) }] : null),
-  ask_for_par: (p) => (whole(p.item) && whole(p.store) && typeof p.par === "number" && Number.isInteger(p.par) && p.par >= 0 ? ["request_par_change", { item: String(whole(p.item)), par: p.par, str_nbr: whole(p.store) }] : null),
+  ask_for_par: (p) => (words(p.item, 60) && whole(p.store) && typeof p.par === "number" && Number.isInteger(p.par) && p.par >= 0 ? ["request_par_change", { item: words(p.item, 60), par: p.par, str_nbr: whole(p.store), reason: words(p.note, 200) }] : null),
   set_par: (p) => (whole(p.item) && typeof p.par === "number" && Number.isInteger(p.par) && p.par >= 0 ? ["set_par", { item: String(whole(p.item)), par: p.par }] : null),
   transfer_yes: (p) => (whole(p.id) ? ["answer_transfer", { transfer_id: whole(p.id), answer: "yes" }] : null),
   transfer_no: (p) => (whole(p.id) ? ["answer_transfer", { transfer_id: whole(p.id), answer: "no", note: words(p.note, 160) }] : null),
