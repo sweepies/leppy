@@ -7,7 +7,7 @@ export const TRY_THIS: Record<string, string> = {
   DLI: "Try this: ask me where your sandwich waste is coming from, then ask what to make tomorrow.",
   store_manager: "Try this: ask me what your departments have reported this morning and what is on your list. Price changes, recalls and requests from other stores come to you as well as to your department managers.",
   regional_manager_PRD: "Try this: claims from your stores are about to arrive. Ask me what's waiting, look for what they have in common, then tell your produce managers what to do about it.",
-  regional_manager_DLI: "Try this: ask me where sandwich waste is highest across your stores and where product is going missing, then send your deli managers new pars.",
+  regional_manager_DLI: "Try this: ask me where sandwich waste is highest across your stores and where product is going missing, then ask a store to change a par.",
 };
 
 /** The line for a person's job: a regional manager's depends on their department, a department manager's is their department's. */

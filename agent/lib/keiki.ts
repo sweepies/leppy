@@ -52,6 +52,21 @@ export function turnText(turn: { input: readonly { kind: string; text?: string }
   return (turn?.input ?? []).map((p) => (p.kind === "text" ? (p.text ?? "") : "")).join("\n");
 }
 
+// On iMessage, Keiki puts a line naming the message in front of what the
+// person wrote: "[Message; message_id=abc123]". The words follow on the next line.
+const MESSAGE_LINE = /^\[Message;[^\]\n]*\]\s*\n?/gm;
+
+/** What the person actually wrote on this turn, without Keiki's message line. */
+export function messageBody(turn: Parameters<typeof turnText>[0]): string {
+  return turnText(turn).replace(MESSAGE_LINE, "").trim();
+}
+
+/** Keiki's id for the message a piece of turn text opened with, for reacting to it. Null when there is none. */
+export function messageIdIn(text: string): string | null {
+  const ids = [...text.matchAll(/\[Message;[^\]\n]*\bmessage_id=([^;\s\]]+)/g)];
+  return ids.length ? ids[ids.length - 1]![1]! : null;
+}
+
 // Keiki wraps a notice before the agent sees it: an opening line that starts
 // with WRAP_OPEN, the notice text, a blank line, then a paragraph that starts
 // with WRAP_CLOSE.

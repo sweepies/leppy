@@ -169,8 +169,13 @@ export function describeLines(lines: ClaimLine[]): string {
     .join("; ");
 }
 
+/**
+ * Who decided a claim, in the job they held when they decided it. Only the
+ * regional manager for the claim's own department and region can decide one,
+ * so that is the job, whatever job the same person has swapped to since.
+ */
 export function whoDecided(c: Claim, stores: Map<number, Store>): string {
-  return c.decider ? personLabel(c.decider, stores) : "the regional manager";
+  return personLabel({ name: c.decider?.name, role: "regional_manager", dept_cd: c.dept_cd, rgn_cd: c.rgn_cd }, stores);
 }
 
 const STATUS_WORDS: Record<string, string> = { pending_rm: "waiting for the regional manager", sent: "approved and sent to AP", denied: "denied", credited: "credited by the vendor" };

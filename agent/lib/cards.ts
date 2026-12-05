@@ -1,5 +1,5 @@
 import type { TurnCtx } from "./identity";
-import { acknowledge } from "./liveness";
+import { tapback } from "./liveness";
 
 // A briefing as a swipeable stack of cards, through Keiki's Cards capability.
 //
@@ -205,7 +205,8 @@ export async function answerWithCards<T extends object>(ctx: TurnCtx, format: "c
     console.error("cards could not be built:", error);
   }
   if (cards.length < 4) return result;
-  void acknowledge(ctx, "cards", "Putting your cards together.");
+  // A tapback says "on it" while the cards are drawn, without spending a text.
+  void tapback(ctx);
   const sent = await sendCards(ctx, cards);
   // Either the cards went out, or Keiki texted the same content in their place.
   return sent.delivered || sent.sent_as_text ? { ...result, sent_as_cards: true } : result;

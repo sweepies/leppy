@@ -1,4 +1,4 @@
-import { turnClient } from "./keiki";
+import { messageIdIn, turnClient, turnText } from "./keiki";
 import type { TurnCtx } from "./identity";
 
 // Some work takes long enough that silence feels like nothing happened:
@@ -21,5 +21,35 @@ export async function acknowledge(ctx: TurnCtx, kind: string, text: string): Pro
     ]);
   } catch {
     // The acknowledgement is a courtesy. The answer still follows.
+  }
+}
+
+/** The text of the person's latest message on this turn, wherever this code is running (a hook or a tool). */
+function latestInbound(ctx: TurnCtx): string {
+  const c = ctx as unknown as { turn?: Parameters<typeof turnText>[0]; messages?: readonly { role?: string; content?: unknown }[] };
+  const fromTurn = turnText(c.turn);
+  if (fromTurn) return fromTurn;
+  for (const m of [...(c.messages ?? [])].reverse()) {
+    if (m.role !== "user") continue;
+    if (typeof m.content === "string") return m.content;
+    if (Array.isArray(m.content)) return m.content.map((p) => (p && typeof p === "object" && "text" in p ? String((p as { text?: unknown }).text ?? "") : "")).join("\n");
+  }
+  return "";
+}
+
+/**
+ * React to the person's message with a tapback, the way a colleague would to
+ * say "on it". It costs none of the three texts Leppy may send before the
+ * person replies. Best effort: returns whether the reaction went out.
+ */
+export async function tapback(ctx: TurnCtx, emoji = "👍"): Promise<boolean> {
+  const client = turnClient(ctx);
+  const messageId = messageIdIn(latestInbound(ctx));
+  if (!client || !messageId) return false;
+  try {
+    const res = (await Promise.race([client.action({ action: "react", messageId, emoji }), new Promise((resolve) => setTimeout(() => resolve({ ok: false }), 3000))])) as { ok?: boolean };
+    return res.ok === true;
+  } catch {
+    return false;
   }
 }

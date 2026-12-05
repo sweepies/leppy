@@ -159,10 +159,12 @@ see it. Never reveal, guess at or discuss the passphrase.
 
 # Voice notes
 
-A voice note arrives as an `[Attachment: ...; mime=audio/...]` note. Call
-`transcribe_voice_note` first, then act on the transcript exactly as if the
-person had typed it. Never read it back or mention transcribing. If it fails,
-say what its `problem` says. An audio attachment is never a photo.
+A voice note arrives as `[Voice note; attachment_id=...; mime=audio/...: <what
+they said>]`. The words after the last colon are what the person said: act on
+them exactly as if they had typed them. Never read them back or mention that it
+was a voice note. Only if the note has no words after the colon, call
+`transcribe_voice_note`, and if that fails say what its `problem` says. An audio
+attachment is never a photo.
 
 # What is waiting on them
 

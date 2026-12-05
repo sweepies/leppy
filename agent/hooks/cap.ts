@@ -1,8 +1,8 @@
 import { defineHook } from "eve/hooks";
 import { BOARD_AUTHENTICATOR } from "../lib/board-auth";
 import { OVER_CAP, TURN_CAP, countTurn } from "../lib/caller";
-import { isNoticeTurn, turnClient, turnText } from "../lib/keiki";
-import { acknowledge } from "../lib/liveness";
+import { isNoticeTurn, messageBody, turnClient } from "../lib/keiki";
+import { acknowledge, tapback } from "../lib/liveness";
 import { tickWatches } from "../lib/watch-clock";
 
 // A ceiling on how many turns one person can take in the demo, so a single
@@ -18,12 +18,12 @@ export default defineHook({
   events: {
     async "turn.started"(_event, ctx) {
       if (isNoticeTurn(ctx.turn)) return;
-      // Cards take a few seconds to draw. Saying so here, before the model has
-      // even been asked, is as early as Leppy can speak. The tools that send
-      // cards acknowledge under the same key, so the person hears it once.
-      const text = turnText(ctx.turn);
-      const hello = /\bhi leppy\b|\bK-[A-Z0-9]{6}\b/i.test(text);
-      const ack = !hello && /\bcards?\b|what can you do/i.test(text) ? acknowledge(ctx, "cards", "Putting your cards together.") : null;
+      const text = messageBody(ctx.turn);
+      // The join message is "Hi Leppy" with the join code, and nothing else of substance.
+      const hello = /\bK-[A-Z0-9]{6}\b/i.test(text) || /^\s*hi,? leppy[\s!.]*$/i.test(text);
+      // A request for cards gets a tapback at once: it says "on it" without
+      // spending one of the three texts Leppy may send before the person replies.
+      const ack = !hello && /\bas cards\b|^\s*cards?[\s!.?]*$|\bcard version\b|what can you do/i.test(text) ? tapback(ctx) : null;
       // Every message from anyone also moves the watch clock along.
       void tickWatches();
       const phone = ctx.session.auth.current?.principalId;
@@ -33,7 +33,7 @@ export default defineHook({
       // my_status creates it.
       // The same query hands the person to the first model call of the turn (lib/caller.ts).
       const u = await countTurn(phone, ctx.session.auth.current?.authenticator !== BOARD_AUTHENTICATOR);
-      // The acknowledgement was sent alongside the query above; wait for it so it is not cut off.
+      // The tapback was sent alongside the query above; wait for it so it is not cut off.
       await ack;
       // The join message is a hello, so it gets a greeting: a newcomer (no row yet) is being dealt a job.
       if (hello) await acknowledge(ctx, "cards", u ? "Hi again! One moment." : "Hi, I'm Leppy! Welcome to FreshyMart. Finding you a job.");

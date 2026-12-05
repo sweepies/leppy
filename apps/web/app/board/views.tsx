@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { cap, money, num, rows, signed, title, unread, type R } from "@/lib/format";
 import { Actions, AskAbout, Dot, Sources, Tile, useBoard, type Button } from "./ui";
 
@@ -409,17 +409,28 @@ export function GameMaster({ gm }: { gm: R }) {
 // Samples
 // ---------------------------------------------------------------------------
 
+// Safari on iPhone only opens the share sheet while it still counts the tap as
+// the cause: a download between the tap and the share loses that. So the files
+// are fetched when the Samples view opens, and the tap shares one already held.
+const held = new Map<string, File>();
+
+function hold(files: readonly R[]) {
+  for (const f of files) {
+    if (held.has(f.url)) continue;
+    fetch(f.url)
+      .then((r) => r.blob())
+      .then((blob) => held.set(f.url, new File([blob], f.slug, { type: f.type })))
+      .catch(() => undefined);
+  }
+}
+
 /** Hand a file to the phone's share sheet, where it can be saved or sent straight to Leppy; elsewhere, download it. */
-async function save(file: R) {
-  try {
-    const blob = await (await fetch(file.url)).blob();
-    const shared = new File([blob], file.slug, { type: file.type });
-    if (navigator.canShare?.({ files: [shared] })) {
-      await navigator.share({ files: [shared] });
-      return;
-    }
-  } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") return;
+function save(file: R) {
+  const ready = held.get(file.url);
+  if (ready && navigator.canShare?.({ files: [ready] })) {
+    // No await before this call: see above.
+    navigator.share({ files: [ready] }).catch(() => undefined);
+    return;
   }
   const a = document.createElement("a");
   a.href = file.url;
@@ -436,6 +447,7 @@ const SAMPLE_NAMES: Record<string, string> = {
 
 export function Samples() {
   const { samples } = useBoard();
+  useEffect(() => hold(samples), [samples]);
   return (
     <>
       <p className="quiet-line">Save one, then text it to Leppy.</p>
@@ -444,7 +456,7 @@ export function Samples() {
           <article className="card sample" key={f.slug}>
             {String(f.type).startsWith("image/") ? <img src={f.url} alt="" loading="lazy" /> : <div className="doc">XLSX</div>}
             <h3>{SAMPLE_NAMES[f.slug] ?? f.title}</h3>
-            <button type="button" className="btn primary" onClick={() => void save(f)}>
+            <button type="button" className="btn primary" onClick={() => save(f)}>
               Save
             </button>
           </article>

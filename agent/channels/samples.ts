@@ -65,14 +65,16 @@ ${cards}
   <footer>FreshyMart is a fictional grocery chain made for this demo.</footer>
 </main>
 <script>
+  // Safari on iPhone only opens the share sheet while the tap still counts as
+  // its cause, and a download in between loses that. So each file is fetched
+  // when the page loads, and the tap shares the copy already held.
+  const held = new Map();
   for (const b of document.querySelectorAll('button[data-url]')) {
-    b.addEventListener('click', async () => {
-      const { url, name, type } = b.dataset;
-      try {
-        const blob = await (await fetch(url)).blob();
-        const file = new File([blob], name, { type });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-      } catch (e) { if (e && e.name === 'AbortError') return; }
+    const { url, name, type } = b.dataset;
+    fetch(url).then((r) => r.blob()).then((blob) => held.set(url, new File([blob], name, { type }))).catch(() => {});
+    b.addEventListener('click', () => {
+      const file = held.get(url);
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
       location.href = url; // no share sheet here: open the file to save it
     });
   }

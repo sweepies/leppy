@@ -14,7 +14,7 @@ export default defineChannel({
       // now and clear a moment later, once the turn has ended and its reply is sent.
       waitUntil(
         (async () => {
-          await new Promise((resolve) => setTimeout(resolve, 2500));
+          await new Promise((resolve) => setTimeout(resolve, 1200));
           const cleared = await attachSession(sessionId).clear();
           await cleared.result();
         })().catch((error) => console.error("could not clear the session", error)),

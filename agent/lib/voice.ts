@@ -65,7 +65,8 @@ const AUDIO_NAME = /\.(caf|m4a|mp3|mp4|amr|aac|wav|ogg|oga|opus|3gp|3gpp|flac|we
 /** The audio attachments named in a piece of message text, in the order they appear. */
 export function audioAttachmentsIn(text: string): { id: string; mime: string | null }[] {
   const found: { id: string; mime: string | null }[] = [];
-  for (const part of text.split("[Attachment:").slice(1)) {
+  // Keiki names a file "[Attachment: name; ...]" and an iMessage voice note "[Voice note; ...]".
+  for (const part of text.split(/\[Attachment:|\[Voice note;/).slice(1)) {
     const note = part.slice(0, 600);
     const id = note.match(/attachment_id=([^;\s\]:]+)/)?.[1];
     if (!id) continue;

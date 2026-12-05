@@ -5,7 +5,7 @@ import { boardLinkFor } from "../lib/board-auth";
 import { allStores, regionNames } from "../lib/claims";
 import { ABILITIES } from "../lib/abilities";
 import { describeRole, requireUser } from "../lib/identity";
-import { acknowledge } from "../lib/liveness";
+import { acknowledge, tapback } from "../lib/liveness";
 import { GUIDE_URL } from "../lib/site";
 import { welcomeFor } from "../lib/welcome";
 
@@ -31,7 +31,9 @@ export default defineTool({
       { kicker: justJoined ? "Welcome to FreshyMart" : "Leppy", title: `You're ${youAre}`, body: "Swipe through. Every card has something you can text me right now.", source: "one text thread, no app" },
       ...abilities.map((a) => ({ kicker: a.area, title: a.does, body: a.try.startsWith("(") ? a.try.slice(1, -1) : `Text me: "${a.try}"`, source: "try it" })),
     ];
-    void acknowledge(ctx, "cards", justJoined ? "Hi, I'm Leppy! Welcome to FreshyMart. Finding you a job." : "Putting your cards together.");
+    // A newcomer is greeted in words (the turn-start hook usually has already); anyone else gets a tapback.
+    if (justJoined) void acknowledge(ctx, "cards", "Hi, I'm Leppy! Welcome to FreshyMart. Finding you a job.");
+    else void tapback(ctx);
     const sent = await sendCards(ctx, cards);
     const list = abilities.map((a) => ({ area: a.area, does: a.does, try: a.try }));
     const rest = { just_joined: justJoined, you_are: youAre, abilities: list, try_this: welcome.try_this };
