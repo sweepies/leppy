@@ -40,14 +40,14 @@ export default function BriefingCard(props: CardProps) {
   }
   return (
     <Attachment style={{ display: 'flex', flexDirection: 'column', width: 690, height: 920, backgroundColor: CREAM }}>
-      <div style={{ display: 'flex', height: 12, backgroundColor: GREEN }} />
       <div
         style={{
           display: 'flex',
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          height: 108,
+          height: 124,
+          paddingTop: 12,
           marginLeft: 48,
           marginRight: 48,
           borderBottom: '2px solid #dfe5dc',

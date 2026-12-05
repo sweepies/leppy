@@ -12,7 +12,7 @@ import { PNG } from "pngjs";
 // (Keiki dashboard, or the management API's "install capability" call).
 // Bump VERSION for every change: a version is pinned where it is installed.
 
-const VERSION = process.env.CARDS_VERSION ?? "1.0.2";
+const VERSION = process.env.CARDS_VERSION ?? "1.0.3";
 
 const avatar = `data:image/jpeg;base64,${readFileSync("assets/leppy-avatar-256.jpg").toString("base64")}`;
 
