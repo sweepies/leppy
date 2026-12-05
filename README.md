@@ -8,7 +8,9 @@ on the clipboard.
 Built for the Keiki Agent Building Competition (Vancouver, December 2026) on
 [Vercel Eve](https://eve.dev) and [Keiki](https://onkeiki.com).
 
-A 94-second walkthrough is in [`video/leppy.mp4`](video/leppy.mp4).
+[![Watch the 94-second walkthrough](video/thumbnail.png)](https://github.com/sweepies/leppy/raw/main/video/leppy.mp4)
+
+Watch the 94-second walkthrough: [`video/leppy.mp4`](video/leppy.mp4).
 
 ## The problem
 
