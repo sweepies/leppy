@@ -93,13 +93,12 @@ export async function sendCards(ctx: TurnCtx, slides: { title: string; body: str
       signal: AbortSignal.timeout(25_000),
     });
     const text = await res.text();
-    // The answer is JSON, or one JSON message in an event stream.
-    const json = text.trimStart().startsWith("{") ? text : (text.split("\n").find((l) => l.startsWith("data:")) ?? "").slice(5);
-    const reply = JSON.parse(json || "{}");
-    const said: string = reply.result?.content?.map((c: { text?: string }) => c.text ?? "").join("") ?? reply.error?.message ?? "";
-    if (/"cards_delivered_as_media"\s*:\s*true/.test(said)) return { delivered: true };
-    console.error("cards were not delivered:", res.status, said.slice(0, 300), text.slice(0, 300));
-    return { delivered: false, problem: said.slice(0, 200) || `Keiki answered ${res.status}` };
+    // Keiki's answer wraps the tool's own JSON result in a JSON string, sometimes
+    // inside an event stream, so the flag is looked for in the raw text whatever
+    // the quoting around it.
+    if (/cards_delivered_as_media\\*"\s*:\s*true/.test(text)) return { delivered: true };
+    console.error("cards were not delivered:", res.status, text.slice(0, 500));
+    return { delivered: false, problem: `Keiki answered ${res.status}` };
   } catch (error) {
     console.error("cards could not be sent:", error);
     return { delivered: false, problem: "Keiki could not be reached" };
