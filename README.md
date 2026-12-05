@@ -58,6 +58,7 @@ Most of what Leppy does involves a second person.
 | Watches | "Tell me if italian subs sell out three days in a row" becomes a standing check that texts you when it trips |
 | Reminders | "Remind me before the truck gets here" |
 | Policies | Answers from the handbook with the section cited. A policy change is announced, acknowledged and followed by one check question. Head office sees what people are asking |
+| Voice notes | A manager with their hands full holds the microphone button and talks. Leppy acts on it as if it were typed |
 | Store know-how | A tip left by whoever had the job before you |
 
 ## Where a person decides
@@ -96,6 +97,10 @@ Cloudflare Worker (every minute) ── /tick ── watches, reminders, escalat
   replies, and keeps what it could not send for their next message.
 - **Repeats**: every tool that writes is safe to call twice and says so when
   it sees the same thing again.
+- **Context**: each person's model call carries only the tools and instructions
+  for their job (`agent/tools/shown_to.ts`, `agent/instructions/`). The rest
+  are found on demand through Eve's tool search, and long procedures are
+  skills. A job swap clears the old conversation.
 - **Photos**: read by a separate vision model, with HEIC converted first. The
   person gets "Got your photo" within a few seconds while it reads.
 
@@ -121,6 +126,7 @@ Useful while working:
 | `mise run check` | Typecheck |
 | `mise run tool -- <tool> '<json>' --as <phone>` | Run one tool as any person against the databases |
 | `mise run rehearse` | Run the demo's main paths end to end |
+| `mise run eval` | Run the Eve evals in `evals/` against the deployed agent: 20 cases covering claims, repeats, scope, free-form data questions, prompt injection and reply style |
 
 ## Layout
 
@@ -128,6 +134,7 @@ Useful while working:
 |---|---|
 | `agent/` | The agent: instructions, tools, hooks, web routes, shared code in `lib/` |
 | `db/` | Schemas and seed data for both databases |
+| `evals/` | Eve evals |
 | `policies/` | FreshyMart's handbook |
 | `assets/`, `docs/` | Sample paperwork, the claim form, the join card |
 | `scripts/` | Database setup, the tool runner, the rehearsal |
