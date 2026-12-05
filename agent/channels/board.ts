@@ -156,6 +156,11 @@ const SAYS: Record<string, (out: Row) => string | undefined> = {
     if (out.result === "already_seen") return `This was already noted as read${when}. Nothing was changed.`;
     return undefined;
   },
+  gm_command(out) {
+    if (out.result === "paused") return "Unprompted texts are paused. Messages are still kept, and each person hears theirs the next time they text Leppy.";
+    if (out.result === "resumed") return "Unprompted texts are back on. Messages held during the pause are read out when each person next texts Leppy.";
+    return typeof out.what_happened === "string" ? out.what_happened.replace("Proactive texts", "Unprompted texts") : undefined;
+  },
   answer_policy_check(out) {
     const about = ((out.changes ?? []) as Row[]).map((c) => c.about).join(", ");
     if (out.result === "acknowledged") return `Recorded that you have read the ${about} change. Whoever announced it can see that.`;
@@ -192,12 +197,10 @@ async function press(request: Request, invokeTool: InvokeToolFn): Promise<Respon
   if (!call) return json({ ok: false, says: "That button is not one the board knows." }, 400);
   const [tool, input] = call;
   const ran = await invokeTool(tool, input, { auth: { authenticator: BOARD_AUTHENTICATOR, principalId: user.phone, principalType: "user", attributes: {} } });
-  // A tool that refuses the person (the wrong job, another store's record) throws, and Eve reports
-  // the failure without its words. Whatever the reason, nothing was changed.
-  if (ran.outcome === "failed") {
-    console.error(`board: ${tool} failed for a ${user.role}:`, JSON.stringify(ran.error));
-    return json({ ok: false, changed: false, says: ran.error.name === "NotAllowed" ? "That is not yours to decide in the job you hold now. Nothing was changed." : "That could not be done, and nothing was changed. Ask Leppy about it instead." });
-  }
+  // A tool that refuses the person (the wrong job, another store's record) throws. Eve logs the
+  // reason and reports only that the call failed, so the person is told the one thing that is
+  // certain: nothing changed. Tools turn their other failures into a sentence of their own.
+  if (ran.outcome === "failed") return json({ ok: false, changed: false, says: "That is not something the job you hold now can do, so nothing was changed. Ask Leppy if you think it should be." });
   if (ran.outcome === "rejected") return json({ ok: false, changed: false, says: "That cannot be done from the board. Ask Leppy instead." });
   const out = (ran.output ?? {}) as Row;
   return json({ ok: out.ok !== false, changed: changedBy(out), says: saysOf(tool, out) });

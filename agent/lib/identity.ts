@@ -54,7 +54,7 @@ export async function requireUser(ctx: TurnCtx): Promise<{ user: User; justJoine
 
 /** Refuse with a message the model can pass on. */
 export class NotAllowed extends Error {
-  // Named, so code that only receives the error's name (a button on the board, run through Eve) can tell a refusal from a failure.
+  // Named, so a refusal reads as one in the logs when a tool is run outside a conversation (a button on the board).
   override name = "NotAllowed";
 }
 

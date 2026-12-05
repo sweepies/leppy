@@ -32,12 +32,13 @@ const SOURCES: Record<string, string> = {
   leppy: "from Leppy",
 };
 
-export function Src({ source }: { source?: string }) {
+/** `short` drops the "from", for a column heading where the full tag would widen the column. */
+export function Src({ source, short }: { source?: string; short?: boolean }) {
   if (!source || !SOURCES[source]) return null;
   return (
-    <span className={`src ${source}`}>
+    <span className={`src ${source}`} title={SOURCES[source]}>
       <i aria-hidden="true" />
-      {SOURCES[source]}
+      {short ? SOURCES[source]!.replace(/^from (the |an? )?/, "") : SOURCES[source]}
     </span>
   );
 }

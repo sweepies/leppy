@@ -90,13 +90,29 @@ const more = (all: unknown[], shown: number) => (all.length > shown ? <p classNa
 const line = (s: unknown) => (typeof s === "string" && s ? <p>{s}</p> : null);
 
 const DRAW: Record<string, (out: R, input: R) => ReactNode> = {
-  par_review: (o) => (
-    <>
-      {line(o.summary)}
-      <Table head={["Store", "Item", "Par", "Suggested", "A month"]} right={[2, 3, 4]} body={rows(o, "pars_worth_changing").slice(0, 8).map((r) => [r.store, cap(r.item), num(r.par_now), <strong key="s">{num(r.suggested_par)}</strong>, r.dollars_per_month ? money(r.dollars_per_month) : "–"])} />
-      {more(rows(o, "pars_worth_changing"), 8)}
-    </>
-  ),
+  par_review: (o) => {
+    const all = rows(o, "pars_worth_changing");
+    const oneStore = new Set(all.map((r) => r.store)).size <= 1;
+    return (
+      <>
+        {line(o.summary)}
+        <Table
+          head={[oneStore ? `Item, ${all[0]?.store ?? ""}` : "Item", "Par", "Suggested", "A month"]}
+          right={[1, 2, 3]}
+          body={all.slice(0, 8).map((r) => [
+            <>
+              {cap(r.item)}
+              {oneStore ? null : <div className="small">{r.store}</div>}
+            </>,
+            num(r.par_now),
+            <strong key="s">{num(r.suggested_par)}</strong>,
+            r.dollars_per_month ? money(r.dollars_per_month) : "–",
+          ])}
+        />
+        {more(all, 8)}
+      </>
+    );
+  },
   par_advice: (o) =>
     o.region ? (
       <>

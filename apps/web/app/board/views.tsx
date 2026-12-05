@@ -228,26 +228,25 @@ function ParTable({ pars, storeName }: { pars: unknown; storeName?: string }) {
           return (
             <>
               <div className="scroll">
-                <table>
+                <table className="stack pars">
                   <thead>
                     <tr>
                       <th>Item</th>
                       <th className="r">
                         Made
                         <br />
-                        <Src source="par_sheet" />
+                        <Src source="par_sheet" short />
                       </th>
                       <th className="r">
                         Sold
                         <br />
-                        <Src source="legacy" />
+                        <Src source="legacy" short />
                       </th>
                       <th className="r">
                         Thrown out
                         <br />
-                        <Src source="legacy" />
+                        <Src source="legacy" short />
                       </th>
-                      <th aria-label="Made against sold" />
                       <th className="r">Par in force</th>
                       <th className="r">Suggested</th>
                       <th className="r">Thrown out</th>
@@ -260,36 +259,34 @@ function ParTable({ pars, storeName }: { pars: unknown; storeName?: string }) {
                         <td>
                           <strong>{cap(l.item)}</strong>
                           <div className="small">{l.par_changed ?? l.why}</div>
+                          <MadeSold made={Number(l.avg_made)} sold={Number(l.avg_sold)} scale={scale} />
                         </td>
-                        <td className="r">
+                        <td className="r" data-label="Made · par sheet photo">
                           {num(l.avg_made, 1)}
                           <span className="unit">a day</span>
                         </td>
-                        <td className="r">
+                        <td className="r" data-label="Sold · 1999 system">
                           {num(l.avg_sold, 1)}
                           <span className="unit">a day</span>
                         </td>
-                        <td className="r">
+                        <td className="r" data-label="Thrown out · 1999 system">
                           {num(l.avg_thrown_out, 1)}
                           <span className="unit">a day</span>
                         </td>
-                        <td>
-                          <MadeSold made={Number(l.avg_made)} sold={Number(l.avg_sold)} scale={scale} />
-                        </td>
-                        <td className="r">
+                        <td className="r" data-label="Par in force">
                           <strong>{num(l.par)}</strong>
                           <div>
-                            <Src source={l.par_source} />
+                            <Src source={l.par_source} short />
                           </div>
                         </td>
-                        <td className="r">
+                        <td className="r" data-label="Suggested par">
                           <Cell value={num(l.suggested_par)} off={l.change ? `${l.change > 0 ? "+" : "−"}${Math.abs(l.change)}` : null} why="matches" />
                         </td>
-                        <td className="r">
+                        <td className="r" data-label="Thrown out">
                           {money(l.thrown_out_dollars_per_month)}
                           <span className="unit">a month</span>
                         </td>
-                        <td>{d.can_set && l.change ? <Actions buttons={[{ act: "set_par", label: `Set to ${l.suggested_par}`, item: l.itm_nbr, par: l.suggested_par }]} /> : null}</td>
+                        <td className="full">{d.can_set && l.change ? <Actions buttons={[{ act: "set_par", label: `Set to ${l.suggested_par}`, item: l.itm_nbr, par: l.suggested_par }]} /> : null}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -355,7 +352,7 @@ function AuditCard({ audit }: { audit: unknown }) {
               <p>{d.summary ?? d.other_stores}</p>
               {flagged.length ? (
                 <div className="scroll" style={{ marginTop: 10 }}>
-                  <table>
+                  <table className="stack">
                     <thead>
                       <tr>
                         <th>Item</th>
@@ -372,10 +369,10 @@ function AuditCard({ audit }: { audit: unknown }) {
                             {cap(l.item)}
                             {l.store ? <div className="small">{l.store}</div> : null}
                           </td>
-                          <td className="r">{num(l.made)}</td>
-                          <td className="r">{num(l.sold)}</td>
-                          <td className="r">{num(l.logged_thrown_out)}</td>
-                          <td className="r">
+                          <td className="r" data-label="Made">{num(l.made)}</td>
+                          <td className="r" data-label="Sold">{num(l.sold)}</td>
+                          <td className="r" data-label="Logged thrown out">{num(l.logged_thrown_out)}</td>
+                          <td className="r" data-label="Unaccounted">
                             <Cell value={num(l.unaccounted)} off={`${money(l.unaccounted_dollars_per_month)} a month`} />
                           </td>
                         </tr>
@@ -541,7 +538,7 @@ export function ProduceManager({ view }: { view: R }) {
                 rows(d, "items").length === 0 ? (
                   <Empty>No on-hand counts for today&rsquo;s items.</Empty>
                 ) : (
-                  <table>
+                  <table className="stack three">
                     <thead>
                       <tr>
                         <th>Item</th>
@@ -553,16 +550,18 @@ export function ProduceManager({ view }: { view: R }) {
                     <tbody>
                       {rows(d, "items").map((i) => (
                         <tr key={i.itm_nbr}>
-                          <td>{cap(i.item)}</td>
-                          <td className="r">
+                          <td>
+                            <strong>{cap(i.item)}</strong>
+                          </td>
+                          <td className="r" data-label="On hand">
                             {num(i.cases_on_hand, 1)}
                             <span className="unit">cases</span>
                           </td>
-                          <td className="r">
+                          <td className="r" data-label="Sells">
                             {num(i.cases_sold_per_day, 1)}
                             <span className="unit">a day</span>
                           </td>
-                          <td className="r">
+                          <td className="r" data-label="Lasts">
                             <Cell value={i.days_of_cover == null ? "–" : `${num(i.days_of_cover, 1)} days`} off={i.low ? "under two days" : null} ask={{ question: `Who can spare ${String(i.item).split(" ")[0]}?`, focus: { kind: "stock", item: i.item, itm_nbr: i.itm_nbr }, about: i.item }} />
                           </td>
                         </tr>
@@ -797,30 +796,30 @@ function StoreGrid({ grid, deli }: { grid: unknown; deli: boolean }) {
         {(d) => (
           <>
             <div className="scroll">
-              <table>
+              <table className="stack">
                 <thead>
                   <tr>
                     <th>Store</th>
                     <th className="r">
                       {cap(d.department)} sales, {day(d.sales_are_for)}
                       <br />
-                      <Src source="legacy" />
+                      <Src source="legacy" short />
                     </th>
                     <th className="r">
                       {cap(d.waste_is ?? "Waste")}
                       <br />
-                      <Src source="legacy" />
+                      <Src source="legacy" short />
                     </th>
                     <th className="r">
                       Open claims
                       <br />
-                      <Src source="leppy" />
+                      <Src source="leppy" short />
                     </th>
                     {deli ? (
                       <th>
                         Worst par gap
                         <br />
-                        <Src source="par_sheet" />
+                        <Src source="par_sheet" short />
                       </th>
                     ) : null}
                   </tr>
@@ -829,17 +828,17 @@ function StoreGrid({ grid, deli }: { grid: unknown; deli: boolean }) {
                   {rows(d, "stores").map((s) => (
                     <tr key={s.store} className="rowhead">
                       <th scope="row">{s.name}</th>
-                      <td className="r">
+                      <td className="r" data-label={`${cap(d.department)} sales · 1999 system`}>
                         <Cell value={money(s.sales.dollars)} why={s.sales.last_year == null ? "no last year" : `${signed(s.sales.vs_last_year_pct)} on last year`} off={s.sales.off ? `${signed(s.sales.vs_last_year_pct)}, ${s.sales.off}` : null} ask={{ question: `How are ${d.department} sales at ${s.name} against last year?`, focus: { kind: "store_metric", store: s.store, store_name: s.name, metric: "sales" }, about: `sales at ${s.name}` }} />
                       </td>
-                      <td className="r">
+                      <td className="r" data-label={`${cap(d.waste_is ?? "Waste")} · 1999 system`}>
                         {s.waste ? <Cell value={money(s.waste.dollars)} why={s.waste.normal != null ? `normal week ${money(s.waste.normal)}` : `a ${s.waste.per}`} off={s.waste.off} ask={{ question: `Why is waste ${s.waste.off ? "high" : "where it is"} at ${s.name}?`, focus: { kind: "store_metric", store: s.store, store_name: s.name, metric: "waste", what: d.waste_is }, about: `waste at ${s.name}` }} /> : <span className="small">no figures</span>}
                       </td>
-                      <td className="r">
+                      <td className="r" data-label="Open claims · Leppy">
                         <Cell value={num(s.claims.count)} why={s.claims.count ? money(s.claims.dollars, true) : "none"} off={s.claims.off ? `${money(s.claims.dollars, true)} ${s.claims.off}` : null} ask={{ question: `What claims are open at ${s.name}?`, focus: { kind: "store_metric", store: s.store, store_name: s.name, metric: "claims" }, about: `claims at ${s.name}` }} />
                       </td>
                       {deli ? (
-                        <td>
+                        <td className="full" data-label="Worst par gap · par sheet photo">
                           {s.par_gap?.item ? (
                             <Cell value={`${cap(s.par_gap.item)}: ${s.par_gap.par} to ${s.par_gap.suggested}`} off={`${s.par_gap.off}${s.par_gap.more ? `; ${s.par_gap.more} more` : ""}`} ask={{ question: `Which pars are costing the most at ${s.name}?`, focus: { kind: "store_metric", store: s.store, store_name: s.name, metric: "pars" }, about: `pars at ${s.name}` }} />
                           ) : (
@@ -854,7 +853,7 @@ function StoreGrid({ grid, deli }: { grid: unknown; deli: boolean }) {
                   <tfoot>
                     <tr className="rowhead">
                       <th scope="row">Region</th>
-                      <td className="r">
+                      <td className="r" data-label={`${cap(d.department)} sales · 1999 system`}>
                         <Cell value={money(d.region_total.sales)} why={`${signed(d.region_total.vs_last_year_pct)} on last year`} />
                       </td>
                       <td colSpan={deli ? 3 : 2} />
@@ -881,7 +880,7 @@ function RollUpCard({ instruction }: { instruction: unknown }) {
               {d.urgent ? <Pill tone="bad">Urgent</Pill> : null} &ldquo;{d.says}&rdquo;
             </p>
             <p className="small" style={{ margin: "4px 0 10px" }}>
-              From {d.from}, {d.sent}, to {d.sent_to}
+              From {d.from === "this person" ? "you" : d.from}, {d.sent}, to {d.sent_to}
               {d.showing ? ` (showing ${d.showing})` : ""}
             </p>
             <div className="stats" style={{ marginBottom: 10 }}>
@@ -921,7 +920,7 @@ function PolicyCard({ policy }: { policy: R }) {
           </p>
           <div className="stats" style={{ margin: "8px 0" }}>
             <Figure label="Acknowledged" value={`${change.acknowledged} of ${change.told}`} against={`announced ${change.announced}`} />
-            {change.check ? <Figure label="Check question" value={`${change.check.got_it_right} of ${change.check.answered}`} against={change.check.got_it_wrong ? `right; ${change.check.got_it_wrong} got it wrong ▲` : "answered it right"} down={change.check.got_it_wrong > 0} /> : null}
+            {change.check ? change.check.answered ? <Figure label="Check question" value={`${change.check.got_it_right} of ${change.check.answered}`} against={change.check.got_it_wrong ? `right; ${change.check.got_it_wrong} got it wrong ▲` : "answered it right"} down={change.check.got_it_wrong > 0} /> : <Figure label="Check question" value="–" against={`"${change.check.question}" No answers yet.`} /> : null}
           </div>
           {change.check?.wrong_answers_given?.length ? <p className="small">Wrong answers given: {(change.check.wrong_answers_given as R[]).map((w) => `"${w.said}"${w.times > 1 ? ` (${w.times})` : ""}`).join(", ")}</p> : null}
         </div>
@@ -962,7 +961,7 @@ function RegionStockCard({ stock }: { stock: unknown }) {
       <Block data={stock}>
         {(d) => (
           <>
-            <table>
+            <table className="stack">
               <thead>
                 <tr>
                   <th>Store</th>
@@ -975,19 +974,21 @@ function RegionStockCard({ stock }: { stock: unknown }) {
               <tbody>
                 {rows(d, "stores").map((s) => (
                   <tr key={s.str_nbr}>
-                    <td>{s.store}</td>
-                    <td className="r">
+                    <td>
+                      <strong>{s.store}</strong>
+                    </td>
+                    <td className="r" data-label="On hand">
                       {num(s.cases_on_hand, 1)}
                       <span className="unit">cases</span>
                     </td>
-                    <td className="r">
+                    <td className="r" data-label="Sells">
                       {num(s.cases_sold_per_day, 1)}
                       <span className="unit">a day</span>
                     </td>
-                    <td className="r">
+                    <td className="r" data-label="Lasts">
                       <Cell value={s.days_it_lasts == null ? "–" : `${num(s.days_it_lasts, 1)} days`} off={s.days_it_lasts != null && s.days_it_lasts < 2 ? "under two days" : null} />
                     </td>
-                    <td className="r">
+                    <td className="r" data-label="Could spare">
                       {num(s.could_spare)}
                       <span className="unit">cases</span>
                     </td>
@@ -1016,11 +1017,11 @@ function ParReviewCard({ review }: { review: unknown }) {
             <>
               <p style={{ marginBottom: 8 }}>{d.summary}</p>
               <div className="scroll">
-                <table>
+                <table className="stack">
                   <thead>
                     <tr>
-                      <th>Store</th>
                       <th>Item</th>
+                      <th>Store</th>
                       <th className="r">Par now</th>
                       <th className="r">Suggested</th>
                       <th>Why</th>
@@ -1029,24 +1030,28 @@ function ParReviewCard({ review }: { review: unknown }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows(d, "pars_worth_changing").map((r) => (
+                    {rows(d, "pars_worth_changing").slice(0, 6).map((r) => (
                       <tr key={`${r.str_nbr}:${r.item}`}>
-                        <td>{r.store}</td>
                         <td>
-                          {cap(r.item)}
+                          <strong>{cap(r.item)}</strong>
                           <div className="small">Store has changed it: {r.store_has_changed_it}</div>
                         </td>
-                        <td className="r">{num(r.par_now)}</td>
-                        <td className="r">
+                        <td data-label="Store">{r.store}</td>
+                        <td className="r" data-label="Par now">
+                          {num(r.par_now)}
+                        </td>
+                        <td className="r" data-label="Suggested">
                           <strong>{num(r.suggested_par)}</strong>
                         </td>
-                        <td>{r.problem}</td>
-                        <td className="r">
+                        <td className="full" data-label="Why">
+                          {r.problem}
+                        </td>
+                        <td className="r" data-label="Thrown out">
                           {r.dollars_per_month ? money(r.dollars_per_month) : "–"}
                           {r.dollars_per_month ? <span className="unit">a month</span> : null}
                         </td>
-                        <td>
-                          <Actions buttons={[{ act: "ask_for_par", label: `Ask the store for ${r.suggested_par}`, item: r.item, store: r.str_nbr, par: r.suggested_par }]}>
+                        <td className="full">
+                          <Actions buttons={[{ act: "ask_for_par", label: `Ask for ${r.suggested_par}`, item: r.item, store: r.str_nbr, par: r.suggested_par }]}>
                             <AskAbout question={`Why should ${r.store} change its ${r.item} par from ${r.par_now} to ${r.suggested_par}?`} focus={{ kind: "par", store: r.str_nbr, store_name: r.store, item: r.item, par_now: r.par_now, suggested_par: r.suggested_par }} about={`${r.item} at ${r.store}`} />
                           </Actions>
                         </td>
@@ -1055,6 +1060,7 @@ function ParReviewCard({ review }: { review: unknown }) {
                   </tbody>
                 </table>
               </div>
+              {rows(d, "pars_worth_changing").length > 6 ? <p className="small">And {rows(d, "pars_worth_changing").length - 6} more, smaller. Ask Leppy for the rest.</p> : null}
             </>
           )
         }
@@ -1141,7 +1147,7 @@ export function GameMaster({ gm }: { gm: R }) {
           <Block data={gm.stats}>
             {(d) => (
               <div className="scroll">
-                <table>
+                <table className="stack three">
                   <thead>
                     <tr>
                       <th>Region</th>
@@ -1156,8 +1162,8 @@ export function GameMaster({ gm }: { gm: R }) {
                     {Object.entries((d.people_by_region ?? {}) as Record<string, R>).map(([region, counts]) => (
                       <tr key={region} className="rowhead">
                         <th scope="row">{region.replace(/^W\d+\s+/, "")}</th>
-                        {JOBS.map(([key]) => (
-                          <td key={key} className="r">
+                        {JOBS.map(([key, label]) => (
+                          <td key={key} className="r" data-label={label}>
                             {num(counts[key] ?? 0)}
                           </td>
                         ))}
@@ -1167,8 +1173,8 @@ export function GameMaster({ gm }: { gm: R }) {
                   <tfoot>
                     <tr className="rowhead">
                       <th scope="row">Everyone: {num(d.people)}</th>
-                      {JOBS.map(([key]) => (
-                        <td key={key} className="r">
+                      {JOBS.map(([key, label]) => (
+                        <td key={key} className="r" data-label={label}>
                           <strong>{num(d.people_by_role?.[key] ?? 0)}</strong>
                         </td>
                       ))}
