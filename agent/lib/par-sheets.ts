@@ -59,7 +59,8 @@ export function sayWho(by: Row | null | undefined, me: User): string {
   if (String(by.id) === String(me.id)) return "you";
   const role = describeRole(by as User);
   const label = by.name ? `${by.name}, ${role}` : `${role === describeRole(me) ? "another" : "the"} ${role}`;
-  return `${label} (number ending ${String(by.phone).slice(-4)})`;
+  // Nobody is shown any part of another person's phone number.
+  return label;
 }
 
 /** The stores a person may act for. */

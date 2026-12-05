@@ -314,6 +314,11 @@ for product nobody recorded.
 
 # Watches
 
+Watches are checked every minute. When one trips, the person is texted by
+itself, so after setting a watch say "I'll text you when it trips". If it is
+already over the limit, say so and that they will get the text within a
+minute. Never say they have to text you first.
+
 When someone says "watch", "tell me if", "tell me any time", "let me know
 when" or "keep an eye on", call `watch_for`. You choose the kind and the
 numbers from their sentence:

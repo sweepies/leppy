@@ -162,7 +162,7 @@ const REPORT_SELECT = `select r.id, r.rgn_cd, r.str_nbr, r.dept_cd, r.itm_nbr, r
 interface Figures {
   our_price: number;
   their_price: number;
-  unit_cost: number;
+  our_cost_each: number;
   /** Ours minus theirs: positive when the competitor is cheaper. */
   gap: number;
   margin_now_pct: number;
@@ -177,7 +177,7 @@ function figures(r: Pick<Report, "our_price" | "their_price" | "unit_cost" | "we
   return {
     our_price: r.our_price,
     their_price: r.their_price,
-    unit_cost: round(r.unit_cost, 2),
+    our_cost_each: round(r.unit_cost, 2), // per selling unit, not per case
     gap: round(r.our_price - r.their_price, 2),
     margin_now_pct: pct(r.our_price),
     margin_if_matched_pct: pct(r.their_price),
@@ -194,7 +194,7 @@ function price(n: number, uom: string): string {
 /** What matching would do, as the sentences a regional manager reads. */
 function matchSentences(r: Report, region: string): string {
   const f = figures(r);
-  const cost = price(f.unit_cost, r.uom_cd);
+  const cost = price(f.our_cost_each, r.uom_cd);
   const week = f.weekly_units_region > 0 ? `, about ${money(Math.abs(f.weekly_dollars_if_matched))}${f.gap < 0 ? " more" : ""} a week across ${region}` : "";
   if (f.gap < 0) return `We're already lower at ${price(f.our_price, r.uom_cd)} and it costs us ${cost}. Going up to their price lifts the margin from ${f.margin_now_pct}% to ${f.margin_if_matched_pct}%${week} if sales hold. Raise to match? Reply match or hold.`;
   const lead = `We're at ${price(f.our_price, r.uom_cd)} and it costs us ${cost}.`;

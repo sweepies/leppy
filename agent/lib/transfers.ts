@@ -289,7 +289,7 @@ function who(p: Row | null, me: User, stores: Map<number, Store>): string {
   if (String(p.id) === String(me.id)) return "you";
   const at = p.str_nbr ? ` at ${stores.get(Number(p.str_nbr))?.name ?? `store ${p.str_nbr}`}` : "";
   const job = p.role === "store_manager" ? `the store manager${at}` : p.role === "dept_manager" ? `the ${deptWord(p.dept_cd)} manager${at}` : "a regional manager";
-  return `${p.name ? `${p.name}, ` : ""}${job} (number ending ${String(p.phone).slice(-4)})`;
+  return `${p.name ? `${p.name}, ` : ""}${job}`;
 }
 
 const STATUS_WORDS: Record<Transfer["status"], string> = {
