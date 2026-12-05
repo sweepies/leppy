@@ -6,6 +6,7 @@ import { allStores, regionNames } from "../lib/claims";
 import { ABILITIES } from "../lib/abilities";
 import { describeRole, requireUser } from "../lib/identity";
 import { acknowledge } from "../lib/liveness";
+import { GUIDE_URL } from "../lib/site";
 import { welcomeFor } from "../lib/welcome";
 
 // Everything Leppy does, as one card each with something to text, for the job
@@ -41,7 +42,7 @@ export default defineTool({
     await acknowledge(
       ctx,
       "after-cards",
-      `You're ${youAre}. ${welcome.try_this ?? "Text me anything from the cards."}${justJoined && !user.name ? " And what should I call you?" : ""}${board ? `\n\nYour board, with sample paperwork to send me: ${board}` : ""}`,
+      `You're ${youAre}. ${welcome.try_this ?? "Text me anything from the cards."}${justJoined && !user.name ? " And what should I call you?" : ""}\n\nEverything I can do, and how to try each job: ${GUIDE_URL}${board ? `\n\nYour board, with sample paperwork to send me: ${board}` : ""}`,
     );
     return { sent_as_cards: true as const, ...rest };
   },
