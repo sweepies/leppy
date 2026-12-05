@@ -6,6 +6,8 @@ pnpm = "12.26.0"
 "npm:vercel" = "68.6.0"
 age = "1.4.0"
 "npm:wrangler" = "4.171.0"
+"npm:hyperframes" = { version = "0.10.15", trust_policy_excludes = ["chromium-bidi@157.0.8090-0"] }
+"conda:ffmpeg" = "9.1.0"
 
 # Secrets come from fnox.toml (age-encrypted). A task gets the keys it lists.
 [secrets.fnox]
@@ -75,3 +77,13 @@ run = "pnpm exec tsx cards/publish.ts"
 description = "Run the Eve evals in evals/ against the deployed agent: mise run eval [-- <eval id>...]. LEPPY_EVAL_IDENTITY must say how to text as a test person (see evals/lib/people.ts); without it every eval skips"
 secrets = ["DATABASE_URL", "VERCEL_TOKEN"]
 run = "pnpm exec eve eval --url https://leppy-ten.vercel.app"
+
+[tasks."video:check"]
+description = "Check the launch video's HTML and that this machine can render it"
+dir = "video"
+run = ["hyperframes lint .", "hyperframes doctor"]
+
+[tasks."video:render"]
+description = "Render the launch video in video/ to video/renders/leppy.mp4"
+dir = "video"
+run = "hyperframes render --output renders/leppy.mp4"

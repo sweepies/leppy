@@ -8,6 +8,8 @@ on the clipboard.
 Built for the Keiki Agent Building Competition (Vancouver, December 2026) on
 [Vercel Eve](https://eve.dev) and [Keiki](https://onkeiki.com).
 
+A 94-second walkthrough is in [`video/leppy.mp4`](video/leppy.mp4).
+
 ## The problem
 
 Tools built for small shops assume one owner who sees everything. A chain has
@@ -160,6 +162,7 @@ Useful while working:
 | `policies/` | FreshyMart's handbook |
 | `assets/`, `docs/` | Sample paperwork, the claim form, the join card |
 | `scripts/` | Database setup, the tool runner, the rehearsal |
+| `video/` | The launch video and its source (HyperFrames) |
 | `clock-worker/` | The Cloudflare Worker that ticks the clock |
 
 FreshyMart, its stores, its vendors, its policies and every number in this
