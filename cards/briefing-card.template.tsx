@@ -3,7 +3,7 @@ import { Attachment } from '@message-ui/components';
 
 // One card of a FreshyMart briefing, rendered by Keiki's card service (Satori:
 // inline styles and flexbox only, and only the fonts Keiki provides).
-// The avatar placeholder in the footer is replaced with a data URI by cards/publish.ts.
+// The logo and avatar placeholders are replaced with data URIs by cards/publish.ts.
 
 type CardProps = {
   kicker: string;
@@ -40,27 +40,26 @@ export default function BriefingCard(props: CardProps) {
   }
   return (
     <Attachment style={{ display: 'flex', flexDirection: 'column', width: 690, height: 920, backgroundColor: CREAM }}>
+      <div style={{ display: 'flex', height: 12, backgroundColor: GREEN }} />
       <div
         style={{
           display: 'flex',
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          height: 96,
-          paddingLeft: 48,
-          paddingRight: 48,
-          backgroundColor: GREEN,
+          height: 108,
+          marginLeft: 48,
+          marginRight: 48,
+          borderBottom: '2px solid #dfe5dc',
         }}
       >
-        <div style={{ display: 'flex', color: '#ffffff', fontFamily: 'TWK Lausanne', fontSize: 26, fontWeight: 500, letterSpacing: 3 }}>
-          FRESHYMART
-        </div>
-        <div style={{ display: 'flex', color: '#b9d8c2', fontFamily: 'TWK Lausanne', fontSize: 22 }}>
+        <img src="__FRESHYMART_LOGO__" width={284} height={56} />
+        <div style={{ display: 'flex', color: MUTED, fontFamily: 'TWK Lausanne', fontSize: 22 }}>
           {props.slideNumber + ' / ' + props.totalSlides}
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, paddingTop: 56, paddingLeft: 48, paddingRight: 48 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, paddingTop: 48, paddingLeft: 48, paddingRight: 48 }}>
         <div style={{ display: 'flex', color: LEAF, fontFamily: 'TWK Lausanne', fontSize: 22, fontWeight: 500, letterSpacing: 3 }}>
           {props.kicker.toUpperCase()}
         </div>

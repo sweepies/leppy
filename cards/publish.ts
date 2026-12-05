@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { AgentKit, type CapabilityManifest } from "@onkeiki/agents";
+import jpeg from "jpeg-js";
+import { PNG } from "pngjs";
 
 // Publishes Leppy's own card design to Keiki as a private capability.
 //
@@ -10,11 +12,30 @@ import { AgentKit, type CapabilityManifest } from "@onkeiki/agents";
 // (Keiki dashboard, or the management API's "install capability" call).
 // Bump VERSION for every change: a version is pinned where it is installed.
 
-const VERSION = process.env.CARDS_VERSION ?? "1.0.1";
+const VERSION = process.env.CARDS_VERSION ?? "1.0.2";
 
 const avatar = `data:image/jpeg;base64,${readFileSync("assets/leppy-avatar-256.jpg").toString("base64")}`;
-const source = readFileSync("cards/briefing-card.template.tsx", "utf8").replaceAll("__LEPPY_AVATAR__", avatar);
-if (source.includes("__LEPPY_AVATAR__")) throw new Error("the avatar placeholder was not filled in");
+
+// The logo is a PNG too large for Keiki's limit on a template's size, so it is
+// laid over the card's cream background and stored as a JPEG.
+function logoOnCream(): string {
+  const png = PNG.sync.read(readFileSync("assets/freshymart-logo.png"));
+  const [r, g, b] = [0xf6, 0xf3, 0xea];
+  const out = Buffer.alloc(png.width * png.height * 4);
+  for (let i = 0; i < png.data.length; i += 4) {
+    const alpha = png.data[i + 3]! / 255;
+    // The artwork sits on white: multiplying by the cream keeps the greens and turns the white into the card's colour.
+    out[i] = Math.round(((png.data[i]! * alpha + 255 * (1 - alpha)) * r) / 255);
+    out[i + 1] = Math.round(((png.data[i + 1]! * alpha + 255 * (1 - alpha)) * g) / 255);
+    out[i + 2] = Math.round(((png.data[i + 2]! * alpha + 255 * (1 - alpha)) * b) / 255);
+    out[i + 3] = 255;
+  }
+  return `data:image/jpeg;base64,${jpeg.encode({ data: out, width: png.width, height: png.height }, 88).data.toString("base64")}`;
+}
+
+const source = readFileSync("cards/briefing-card.template.tsx", "utf8").replaceAll("__LEPPY_AVATAR__", avatar).replaceAll("__FRESHYMART_LOGO__", logoOnCream());
+if (/__[A-Z_]+__/.test(source)) throw new Error("a placeholder in the card design was not filled in");
+if (source.length > 131072) throw new Error(`the card design is ${source.length} characters; Keiki's limit is 131072`);
 
 const slide = {
   kicker: { type: "string" },
