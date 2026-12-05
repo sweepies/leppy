@@ -15,7 +15,6 @@ export default defineTool({
     const { user, justJoined } = await requireUser(ctx);
     // Read what is waiting before marking them as seen, so the send budget resets after.
     const waiting = await takeUnseen(user.id);
-    await leppy("update users set last_seen_at = now() where id = $1", [user.id]);
 
     const stores = await legacy<{ str_nbr: string; str_nm: string; rgn_cd: string }>(
       user.str_nbr ? "select str_nbr, str_nm, rgn_cd from legacy.str_mstr where str_nbr = $1" : "select str_nbr, str_nm, rgn_cd from legacy.str_mstr where rgn_cd = $1 order by str_nbr",

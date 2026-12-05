@@ -16,8 +16,10 @@ export default defineHook({
       if (isNoticeTurn(ctx.turn)) return;
       const phone = ctx.session.auth.current?.principalId;
       if (!phone) return;
-      // Someone on their first turn has no row yet; my_status creates it.
-      const [u] = await leppy<{ turns: number; is_gm: boolean }>("update users set turns = turns + 1 where phone = $1 returning turns, is_gm", [phone]);
+      // Counting the turn also records that the person has replied, which is what
+      // lets Leppy text them again. Someone on their first turn has no row yet;
+      // my_status creates it.
+      const [u] = await leppy<{ turns: number; is_gm: boolean }>("update users set turns = turns + 1, last_seen_at = now() where phone = $1 returning turns, is_gm", [phone]);
       if (!u || u.is_gm || u.turns <= CAP) return;
       const keiki = turnClient(ctx);
       if (keiki) {
