@@ -74,6 +74,7 @@ export function Board() {
   const actions = useMemo<BoardActions>(
     () => ({
       me: board?.me ?? {},
+      samples: (board?.samples as R[]) ?? [],
       async act(press) {
         let out: Pressed;
         try {
@@ -92,7 +93,7 @@ export function Board() {
         askRef.current?.send(question, focus, about);
       },
     }),
-    [board?.me, load],
+    [board?.me, board?.samples, load],
   );
 
   if (phase === "signed_out") return <SignedOut />;

@@ -13,6 +13,8 @@ export interface BoardActions {
   /** Open the Ask Leppy panel and send a question with the record the person was looking at. */
   ask: (question: string, focus?: R, about?: string) => void;
   me: R;
+  /** The sample files to text to Leppy, as the agent lists them. */
+  samples: R[];
 }
 
 export const BoardContext = createContext<BoardActions | null>(null);

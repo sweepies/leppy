@@ -10,7 +10,7 @@ const [, , dataPath, outPath, streamPath] = process.argv;
 const root = new URL("../../../", import.meta.url).pathname;
 const b64 = (p: string) => readFileSync(root + p).toString("base64");
 const board = JSON.parse(readFileSync(dataPath!, "utf8"));
-const stub = { me: board.me, act: async () => ({ ok: true, changed: true, says: "" }), ask: () => {} };
+const stub = { me: board.me, samples: board.samples ?? [], act: async () => ({ ok: true, changed: true, says: "" }), ask: () => {} };
 
 let ask = "";
 if (streamPath && existsSync(streamPath)) {

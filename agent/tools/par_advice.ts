@@ -1,4 +1,5 @@
 import { defineTool } from "eve/tools";
+import { FORMAT_FIELD, answerWithCards, parAdviceCards, sentAsCards } from "../lib/cards";
 import { z } from "zod";
 import { PAR_RULE, parReport, plainProblems, scopeOf, storeInScope, type ParLine } from "../lib/legacy-data";
 import { NotAllowed, describeRole, requireUser } from "../lib/identity";
@@ -10,13 +11,14 @@ export default defineTool({
     "What the deli should make: for each sandwich and sushi item over the last 28 days, the par in force now (the store's own latest change, or the printed par), the average made, sold and thrown out per day, how many days it sold out, dollars thrown out per day and per month, and a suggested par with the reason, compared with the par in force. When an item has par_changed, the store has already changed that par and the made, sold and thrown-out figures are from before the change: say par_changed first, in those words, and never suggest again a change the store has just made (change 0 means the new par is right). Use it for 'where is my waste coming from', 'what should I make tomorrow', 'are my pars right'. For a deli or store manager it covers their store. For a deli regional manager it summarises every store in the region; pass str_nbr for one store's full detail. A produce manager or produce regional manager is refused: pars are the deli's.",
   inputSchema: z.object({
     str_nbr: z.number().int().optional().describe("Deli regional managers only: one store in their region to see in full. Leave out otherwise."),
+    format: z.enum(["cards", "text"]).default("cards").describe(FORMAT_FIELD),
   }),
-  async execute({ str_nbr }, ctx) {
+  async execute({ str_nbr, format }, ctx) {
     const { user } = await requireUser(ctx);
     if (user.role === "dept_manager" && user.dept_cd !== "DLI") throw new NotAllowed(`Pars are for the deli. This person is a ${describeRole(user)}; their store's deli manager or store manager can ask.`);
     // Across a region the deli is the deli regional manager's.
     if (user.role === "regional_manager" && user.dept_cd !== "DLI") throw new NotAllowed(`Pars are for the deli. This person is a ${describeRole(user)}; the region's deli regional manager can ask.`);
-    return plainProblems(async () => {
+    const advice = await plainProblems(async () => {
       const scope = await scopeOf(user);
       const store = storeInScope(scope, str_nbr);
       const report = await parReport(user.org_id, store === null ? scope.numbers : [store], user.id);
@@ -82,5 +84,8 @@ export default defineTool({
         for_one_store: "Call again with str_nbr for a store's own pars.",
       };
     });
+    return answerWithCards(ctx, format, advice as object, parAdviceCards);
   },
+  // Cards are the whole answer: no text follows them.
+  endsTurn: sentAsCards,
 });

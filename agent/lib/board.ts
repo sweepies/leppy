@@ -33,6 +33,7 @@ import { parRequests, parReview } from "./pars";
 import { pendingPolicyCheck, policyStatus } from "./policies";
 import { listPriceReports } from "./price-scout";
 import { listReminders } from "./reminders";
+import { sampleFiles } from "./sample-files";
 import { regionStock } from "./stock";
 import { coverWords, myTransfers, positions, resolveItem } from "./transfers";
 import { wasteAudit } from "./waste-audit";
@@ -48,7 +49,8 @@ export type Source = "legacy" | "par_sheet" | "invoice" | "leppy";
 /** A block that could not be read. */
 export interface Unread { problem: string }
 
-// Tools differ in their input and output types; this file only calls them.
+// get_briefing and par_advice are asked for their figures as text: by default they answer a text
+// with a stack of cards. Tools differ in their input and output types; this file only calls them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyTool = any;
 
@@ -200,7 +202,7 @@ async function saved(user: User, name: string, params: Record<string, string | n
 async function produceManager(user: User): Promise<Row> {
   const store = Number(user.str_nbr);
   const [briefing, claims, reminders, prices, invoice] = await Promise.all([
-    block("The briefing", () => asPerson(get_briefing, {}, user)),
+    block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
     claimsBlock(user),
     block("The reminders", async () => ({ source: "leppy" satisfies Source, ...(await listReminders(user)) })),
     block("The competitor prices", async () => ({ source: "leppy" satisfies Source, ...(await listPriceReports(user)) })),
@@ -232,7 +234,7 @@ async function produceManager(user: User): Promise<Row> {
 
 async function deliBlocks(user: User, store: number): Promise<Row> {
   const [advice, inForce, waste, audit, requests] = await Promise.all([
-    block("The par table", () => asPerson(par_advice, {}, user)),
+    block("The par table", () => asPerson(par_advice, { format: "text" }, user)),
     currentPars(user.org_id, [store]).catch(() => new Map()),
     wasteByDay(user, [store]),
     block("The unaccounted waste", async () => ({ source: "par_sheet" satisfies Source, ...(await wasteAudit(user)) })),
@@ -256,7 +258,7 @@ async function deliBlocks(user: User, store: number): Promise<Row> {
 async function deliManager(user: User): Promise<Row> {
   const store = Number(user.str_nbr);
   const [briefing, deli, claims, reminders] = await Promise.all([
-    block("The briefing", () => asPerson(get_briefing, {}, user)),
+    block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
     deliBlocks(user, store),
     claimsBlock(user),
     block("The reminders", async () => ({ source: "leppy" satisfies Source, ...(await listReminders(user)) })),
@@ -267,7 +269,7 @@ async function deliManager(user: User): Promise<Row> {
 async function storeManager(user: User): Promise<Row> {
   const store = Number(user.str_nbr);
   const [briefing, deli, claims, policy, transfers, instructions] = await Promise.all([
-    block("The briefing", () => asPerson(get_briefing, {}, user)),
+    block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
     deliBlocks(user, store),
     claimsBlock(user),
     block("The policy changes", async () => ({ source: "leppy" satisfies Source, ...(await policyStatus(user, {})) })),
@@ -307,7 +309,7 @@ function groupClaims(waiting: Row[], patterns: Row[]): { groups: Row[]; singles:
 async function regionalManager(user: User): Promise<Row> {
   const deli = user.dept_cd === "DLI";
   const [briefing, claims, patterns, prices, instruction, questions, change, transfers] = await Promise.all([
-    block("The briefing", () => asPerson(get_briefing, {}, user)),
+    block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
     claimsBlock(user),
     block("The claim patterns", () => asPerson(claim_patterns, { days: 7 }, user)),
     block("The competitor prices", async () => ({ source: "leppy" satisfies Source, ...(await listPriceReports(user)) })),
@@ -317,7 +319,7 @@ async function regionalManager(user: User): Promise<Row> {
     block("The transfers", async () => ({ source: "leppy" satisfies Source, ...(await myTransfers(user, {})) })),
   ]);
   const [advice, review, requests, audit, spoilage] = await Promise.all([
-    deli ? block("The par figures", () => asPerson(par_advice, {}, user)) : null,
+    deli ? block("The par figures", () => asPerson(par_advice, { format: "text" }, user)) : null,
     deli ? block("The par review", async () => ({ source: "par_sheet" satisfies Source, ...(await parReview(user)) })) : null,
     deli ? block("The par requests", async () => ({ source: "leppy" satisfies Source, ...(await parRequests(user)) })) : null,
     deli ? block("The unaccounted waste", async () => ({ source: "par_sheet" satisfies Source, ...(await wasteAudit(user)) })) : null,
@@ -485,6 +487,8 @@ export async function boardFor(user: User & { turns?: number }): Promise<Row> {
     ask: { chips: job ? CHIPS[job] : [], over_cap: !user.is_gm && (user.turns ?? 0) >= TURN_CAP, over_cap_says: OVER_CAP },
     needs: needsYou,
     view,
+    // The sample paperwork the /samples page offers, to text to Leppy: the same files, served from the same routes.
+    samples: Object.values(sampleFiles).map((f) => ({ slug: f.slug, title: f.title, blurb: f.blurb, type: f.type, size: f.size, url: `/samples/${f.slug}` })),
     gm,
   };
 }

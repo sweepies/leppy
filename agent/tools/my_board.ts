@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { createBoardLink } from "../lib/board-auth";
+import { LINK_MINUTES, boardLinkFor } from "../lib/board-auth";
 import { requireUser } from "../lib/identity";
 
 export default defineTool({
@@ -9,12 +9,8 @@ export default defineTool({
   inputSchema: z.object({}),
   async execute(_input, ctx) {
     const { user } = await requireUser(ctx);
-    try {
-      const link = await createBoardLink(user.phone);
-      return { ok: true, link: link.url, opens: "once", good_for_minutes: link.minutes, say: `Your board: ${link.url}` };
-    } catch (e) {
-      console.error("my_board failed:", e);
-      return { ok: false, problem: "The link could not be made just now. Try once more." };
-    }
+    const link = await boardLinkFor(user);
+    if (!link) return { ok: false, problem: "The link could not be made just now. Try once more." };
+    return { ok: true, link, opens: "once", good_for_minutes: LINK_MINUTES, say: `Your board: ${link}` };
   },
 });

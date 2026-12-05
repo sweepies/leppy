@@ -66,6 +66,11 @@ run = "fnox -P cloudflare exec -- wrangler deploy"
 description = "Bundle the handbook in policies/*.md into agent/lib/policy-docs.ts"
 run = "node scripts/build-policies.mjs"
 
+[tasks."cards:publish"]
+description = "Publish Leppy's card design (cards/) to Keiki as a private capability. Set CARDS_VERSION to a new version for every change"
+secrets = ["KEIKI_API_KEY"]
+run = "pnpm exec tsx cards/publish.ts"
+
 [tasks.eval]
 description = "Run the Eve evals in evals/ against the deployed agent: mise run eval [-- <eval id>...]. LEPPY_EVAL_IDENTITY must say how to text as a test person (see evals/lib/people.ts); without it every eval skips"
 secrets = ["DATABASE_URL", "VERCEL_TOKEN"]

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cap, day, money, num, rows, signed, title, unread, type R } from "@/lib/format";
-import { Actions, AskAbout, Block, Card, Cell, Empty, Figure, MadeSold, Pill, Sales, Spark, Src, type Button } from "./ui";
+import { Actions, AskAbout, Block, Card, Cell, Empty, Figure, MadeSold, Pill, Sales, Spark, Src, useBoard, type Button } from "./ui";
 
 // What each job's board shows. Every figure here was read by the agent with
 // the same function Leppy answers a text with; this file only lays it out.
@@ -513,6 +513,62 @@ function TransfersCard({ transfers }: { transfers: unknown }) {
 }
 
 // ---------------------------------------------------------------------------
+// Sample paperwork
+// ---------------------------------------------------------------------------
+
+/** Hand a file to the phone's share sheet, so it can be sent to the Leppy thread; elsewhere, open it to save. */
+async function share(file: R) {
+  try {
+    const blob = await (await fetch(file.url)).blob();
+    const shared = new File([blob], file.slug, { type: file.type });
+    if (navigator.canShare?.({ files: [shared] })) {
+      await navigator.share({ files: [shared] });
+      return;
+    }
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") return;
+  }
+  window.location.href = file.url;
+}
+
+/** The files the /samples page offers, for someone with no paperwork to hand: photograph nothing, just send one to Leppy. */
+export function Samples() {
+  const { samples } = useBoard();
+  if (!samples.length) return null;
+  return (
+    <Section title="Sample paperwork">
+      <div className="samples">
+        {samples.map((f) => (
+          <article className="card sample" key={f.slug}>
+            {String(f.type).startsWith("image/") ? (
+              <a href={f.url} target="_blank" rel="noreferrer">
+                <img src={f.url} alt={f.title} loading="lazy" />
+              </a>
+            ) : (
+              <a className="doc" href={f.url}>
+                XLSX
+              </a>
+            )}
+            <div className="body">
+              <h3>{f.title}</h3>
+              <p className="small">{f.blurb}</p>
+              <div className="actions">
+                <button type="button" className="btn small primary" onClick={() => void share(f)}>
+                  Send to Leppy
+                </button>
+                <a className="btn small" href={f.url} download={f.slug}>
+                  Save
+                </a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Department managers
 // ---------------------------------------------------------------------------
 
@@ -610,6 +666,7 @@ export function ProduceManager({ view }: { view: R }) {
           </Card>
         </div>
       </Section>
+      <Samples />
       <Section title="Recent">
         <div className="grid two">
           <ClaimsCard claims={view.claims} />
@@ -675,6 +732,7 @@ export function DeliManager({ view, me }: { view: R; me: R }) {
           <Block data={b}>{(d) => <CateringCard orders={rows(d, "catering_today")} />}</Block>
         </div>
       </Section>
+      <Samples />
       <Section title="Recent">
         <div className="grid two">
           <ParRequestsCard requests={view.par_requests} />
@@ -775,6 +833,7 @@ export function StoreManager({ view, me }: { view: R; me: R }) {
           <ParTable pars={view.pars} storeName={me.store?.name} />
         </div>
       </Section>
+      <Samples />
       <Section title="Recent">
         <div className="grid two">
           <ClaimsCard claims={view.claims} heading="Claims from your store" />
@@ -1085,6 +1144,7 @@ export function RegionalManager({ view, me }: { view: R; me: R }) {
           {deli ? <ParRequestsCard requests={view.par_requests} regional /> : null}
         </div>
       </Section>
+      <Samples />
       <Section title="Recent">
         <div className="grid two">
           <Card title="Claims you have decided" source="leppy">

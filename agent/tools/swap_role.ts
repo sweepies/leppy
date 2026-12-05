@@ -24,7 +24,7 @@ export default defineTool({
     // The welcome to the new role ends with the same line a newcomer gets.
     // get_briefing reads the person from the database, so it sees the new role.
     // Whatever was already waiting on that job is theirs now, though they were never told.
-    const [welcome, briefing, open] = await Promise.all([welcomeFor(next!), get_briefing.execute({}, ctx), openItemsFor(next!)]);
+    const [welcome, briefing, open] = await Promise.all([welcomeFor(next!), get_briefing.execute({ format: "text" }, ctx), openItemsFor(next!)]);
     return { was: describeRole(user), now: describeRole(next!), ...welcome, briefing, open_for_you: open.length ? open : undefined };
   },
 });

@@ -36,6 +36,20 @@ export async function createBoardLink(phone: string): Promise<{ url: string; min
   return { url: `${DEPLOYMENT_URL}/b/${token}`, minutes: LINK_MINUTES };
 }
 
+/**
+ * A fresh single-use link to a person's board, exactly as the `my_board` tool
+ * makes one, for any tool that wants to send it along. Never throws: null
+ * when the link could not be made.
+ */
+export async function boardLinkFor(user: { phone: string }): Promise<string | null> {
+  try {
+    return (await createBoardLink(user.phone)).url;
+  } catch (e) {
+    console.error("board link could not be made:", e);
+    return null;
+  }
+}
+
 /** Whether a link could still be redeemed. Reads only: a link preview may ask as often as it likes. */
 export async function linkIsOpen(token: string): Promise<boolean> {
   if (!WELL_FORMED.test(token)) return false;

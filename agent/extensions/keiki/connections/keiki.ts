@@ -9,6 +9,7 @@ import { isNoticeTurn } from "../../../lib/keiki";
 // sends two. Only the tools named here reach the model; none of them sends a
 // plain text message. Add a Keiki tool here only if it cannot be used to say
 // what the final answer says.
+// Cards are sent by code, in agent/lib/cards.ts, not by the model.
 const ALLOWED = ["send_file", "react_to_message"];
 
 export default defineDynamic((ctx) => {
