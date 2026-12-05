@@ -213,4 +213,4 @@ export async function answerWithCards<T extends object>(ctx: TurnCtx, format: "c
 
 export const sentAsCards = (output: unknown) => (output as { sent_as_cards?: boolean } | null)?.sent_as_cards === true;
 
-export const FORMAT_FIELD = 'How to answer. "cards" (the default) sends the answer as a swipeable stack of cards when it suits them; if the result then has `sent_as_cards: true` the person already has the whole answer and the turn ends. Use "text" only when the person asked for text, or when you need the figures to answer a narrower question in a sentence.';
+export const FORMAT_FIELD = 'Leave this out: the answer then goes to the person as a swipeable stack of cards, and when the result has `sent_as_cards: true` they already have the whole answer and the turn ends. Pass "text" in two cases only: the person said they want it as text, or they asked about one single named item or store ("what is the par on turkey club?"). A general question ("what should I make more of?", "what should I make less of?", "good morning", "which stores need fixing?") is never a reason for "text".';
