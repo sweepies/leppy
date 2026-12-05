@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Earthy Boys Produce invoice 88412</title>
+<style>
+  @page { size: letter portrait; margin: 0.6in; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #1c1a17; background: #fff; }
+  .page { width: 7.3in; margin: 0 auto; padding: 0.35in 0; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #7a4a1e; padding-bottom: 14px; }
+  .brand { font-size: 30pt; font-weight: 700; color: #7a4a1e; letter-spacing: -0.5px; line-height: 1; }
+  .brand small { display: block; font-size: 9.5pt; font-weight: 400; color: #5b5348; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 6px; }
+  .addr { font-size: 9pt; color: #5b5348; text-align: right; line-height: 1.5; font-family: Helvetica, Arial, sans-serif; }
+  h1 { font-size: 22pt; letter-spacing: 0.2em; margin: 22px 0 14px; font-weight: 400; }
+  .meta { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; font-family: Helvetica, Arial, sans-serif; font-size: 10pt; }
+  .meta h2 { font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; color: #7a4a1e; margin: 0 0 5px; }
+  .meta p { margin: 0; line-height: 1.5; }
+  .kv { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 3px; }
+  .kv b { font-weight: 600; color: #5b5348; }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt; }
+  th { text-align: left; font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; background: #7a4a1e; padding: 7px 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  td { padding: 9px 8px; border-bottom: 1px solid #d9d2c5; }
+  .n { text-align: right; }
+  tfoot td { border: 0; padding: 6px 8px; }
+  tfoot .total td { font-size: 13pt; font-weight: 700; border-top: 2px solid #1c1a17; padding-top: 9px; }
+  .foot { margin-top: 30px; font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; color: #5b5348; line-height: 1.5; }
+  .sig { display: flex; gap: 40px; margin-top: 34px; font-family: Helvetica, Arial, sans-serif; font-size: 8pt; color: #5b5348; text-transform: uppercase; letter-spacing: 0.08em; }
+  .sig div { flex: 1; border-top: 1px solid #1c1a17; padding-top: 5px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand">Earthy Boys<small>Produce &middot; Fraser Valley, BC</small></div>
+    <div class="addr">4410 Fieldstone Road<br>Abbotsford, BC<br>orders@earthyboys.example<br>GST 80412 3345 RT0001</div>
+  </header>
+
+  <h1>INVOICE</h1>
+
+  <div class="meta">
+    <div>
+      <h2>Sold to</h2>
+      <p><strong>FreshyMart Kitsilano, Store 12</strong><br>Produce Department<br>Vancouver, BC</p>
+    </div>
+    <div class="kv">
+      <b>Invoice no.</b><span>88412</span>
+      <b>Invoice date</b><span>5 December 2026</span>
+      <b>Customer PO</b><span>900412</span>
+      <b>Vendor no.</b><span>400100</span>
+      <b>Delivery</b><span>5 December 2026, 10:00</span>
+      <b>Terms</b><span>Net 30</span>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Item</th><th>Description</th><th class="n">Cases</th><th class="n">Per case</th><th class="n">Amount</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>40001001</td><td>Romaine Hearts, 3 ct (12 per case)</td><td class="n">15</td><td class="n">$28.00</td><td class="n">$420.00</td></tr>
+      <tr><td>40001003</td><td>Roma Tomatoes (25 lb case)</td><td class="n">6</td><td class="n">$27.50</td><td class="n">$165.00</td></tr>
+      <tr><td>40001004</td><td>Hass Avocados (48 per case)</td><td class="n">4</td><td class="n">$52.00</td><td class="n">$208.00</td></tr>
+      <tr><td>40001005</td><td>Strawberries, 1 lb (8 per case)</td><td class="n">8</td><td class="n">$22.00</td><td class="n">$176.00</td></tr>
+    </tbody>
+    <tfoot>
+      <tr><td colspan="3"></td><td class="n">Subtotal</td><td class="n">$969.00</td></tr>
+      <tr><td colspan="3"></td><td class="n">GST (zero-rated)</td><td class="n">$0.00</td></tr>
+      <tr class="total"><td colspan="3"></td><td class="n">Total due</td><td class="n">$969.00</td></tr>
+    </tfoot>
+  </table>
+
+  <div class="sig"><div>Driver</div><div>Received by</div><div>Cases received</div></div>
+
+  <p class="foot">Report shortages and quality problems within 48 hours of delivery, quoting the invoice number. Thank you for buying local.</p>
+</div>
+</body>
+</html>

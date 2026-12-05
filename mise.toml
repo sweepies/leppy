@@ -28,3 +28,7 @@ run = "node scripts/db.mjs reset-leppy"
 description = "Drop and reload the FreshyMart legacy database. Run on demo morning so dates are relative to today"
 secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
 run = "node scripts/db.mjs reset-legacy"
+
+[tasks."samples:build"]
+description = "Bundle the files in assets/ that the /samples page serves into agent/lib/sample-files.ts"
+run = "node scripts/build-samples.mjs"
