@@ -12,7 +12,8 @@ import type { TurnCtx } from "./identity";
 // figure came from. If Keiki cannot render it, Keiki sends the same content as
 // plain text itself.
 
-export type Card = { kicker: string; title: string; stat?: string; statLabel?: string; body: string; source?: string };
+/** `rows` is a list for the card: one row per line, each "label|value|note". */
+export type Card = { kicker: string; title: string; stat?: string; statLabel?: string; body: string; rows?: string; source?: string };
 
 const FROM_LEGACY = "from the 1999 system";
 const FROM_LEPPY = "from Leppy";
@@ -68,7 +69,13 @@ export function briefingCards(b: any): Card[] {
     const worst = ranked[ranked.length - 1];
     cards.push({ ...salesCard("Strongest store", name(best.name), best) });
     if (worst !== best) cards.push({ ...salesCard("Weakest store", name(worst.name), worst) });
-    cards.push({ kicker: "Every store", title: `${dept} sales yesterday`, body: b.stores.map((s: any) => `${name(s.name)} ${money(s.sales)}`).join(" · "), source: FROM_LEGACY });
+    cards.push({
+      kicker: "Every store",
+      title: `${dept} sales yesterday`,
+      rows: b.stores.map((s: any) => `${name(s.name)}|${money(s.sales)}|${pct(s.vs_last_year_pct)}`).join("\n"),
+      body: "Against the same day last year.",
+      source: FROM_LEGACY,
+    });
   } else if (b.store_sales_yesterday) {
     cards.push(salesCard("Yesterday", name(b.store.name), b.store_sales_yesterday));
     cards.push(salesCard("Yesterday", "Produce", b.produce.sales_yesterday));
@@ -125,7 +132,8 @@ export async function sendCards(ctx: TurnCtx, cards: Card[]): Promise<CardsResul
   // Keiki shows fewer than four cards as a flat collage, not a stack to swipe.
   if (cards.length < 4) return { delivered: false, problem: "too little to fill four cards" };
   const numbered = cards.map((c, i) => ({ ...c, slideNumber: i + 1, totalSlides: cards.length }));
-  const line = (c: Card) => `${c.title}: ${[c.stat, c.statLabel].filter(Boolean).join(" ")}${c.stat ? ". " : ""}${c.body}`;
+  const list = (c: Card) => (c.rows ? `${c.rows.split("\n").map((r) => r.split("|").join(" ")).join(", ")}. ` : "");
+  const line = (c: Card) => `${c.title}: ${[c.stat, c.statLabel].filter(Boolean).join(" ")}${c.stat ? ". " : ""}${list(c)}${c.body}`;
   try {
     const reached = await callCardTool(ctx, "render_briefing_cards", { slides: numbered, fallback_text: cards.map(line).join("\n\n") });
     if (reached === "cards") return { delivered: true };

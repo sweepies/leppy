@@ -11,6 +11,8 @@ type CardProps = {
   stat?: string;
   statLabel?: string;
   body: string;
+  // A list for the card: one row per line, each "label|value|note" (the note is optional).
+  rows?: string;
   source?: string;
   slideNumber: number;
   totalSlides: number;
@@ -23,6 +25,10 @@ const INK = '#17211b';
 const MUTED = '#5f6b62';
 
 export default function BriefingCard(props: CardProps) {
+  const rows = (props.rows || '')
+    .split('\n')
+    .map((line) => line.split('|'))
+    .filter((row) => row.length >= 2);
   const dots = [];
   for (let i = 1; i <= props.totalSlides; i++) {
     dots.push(
@@ -80,7 +86,43 @@ export default function BriefingCard(props: CardProps) {
           </div>
         ) : null}
 
-        <div style={{ display: 'flex', marginTop: props.stat ? 36 : 40, color: INK, fontFamily: 'TWK Lausanne', fontSize: props.stat ? 30 : 38, lineHeight: 1.35 }}>
+        {rows.length ? (
+          <div style={{ display: 'flex', flexDirection: 'column', marginTop: 36 }}>
+            {rows.map((row, i) => (
+              <div
+                key={i}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  height: 84,
+                  borderTop: i === 0 ? '2px solid #dfe5dc' : 'none',
+                  borderBottom: '2px solid #dfe5dc',
+                }}
+              >
+                <div style={{ display: 'flex', color: INK, fontFamily: 'TWK Lausanne', fontSize: 32 }}>{row[0]}</div>
+                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'baseline' }}>
+                  {row[2] ? (
+                    <div style={{ display: 'flex', marginRight: 18, color: LEAF, fontFamily: 'TWK Lausanne', fontSize: 22 }}>{row[2]}</div>
+                  ) : null}
+                  <div style={{ display: 'flex', color: GREEN, fontFamily: 'Louize', fontSize: 40, fontWeight: 500 }}>{row[1]}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <div
+          style={{
+            display: 'flex',
+            marginTop: props.stat ? 36 : rows.length ? 28 : 40,
+            color: rows.length ? MUTED : INK,
+            fontFamily: 'TWK Lausanne',
+            fontSize: props.stat ? 30 : rows.length ? 24 : 38,
+            lineHeight: 1.35,
+          }}
+        >
           {props.body}
         </div>
       </div>

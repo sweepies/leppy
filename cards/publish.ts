@@ -12,7 +12,7 @@ import { PNG } from "pngjs";
 // (Keiki dashboard, or the management API's "install capability" call).
 // Bump VERSION for every change: a version is pinned where it is installed.
 
-const VERSION = process.env.CARDS_VERSION ?? "1.0.3";
+const VERSION = process.env.CARDS_VERSION ?? "1.0.4";
 
 const avatar = `data:image/jpeg;base64,${readFileSync("assets/leppy-avatar-256.jpg").toString("base64")}`;
 
@@ -43,6 +43,7 @@ const slide = {
   stat: { type: "string" },
   statLabel: { type: "string" },
   body: { type: "string" },
+  rows: { type: "string" },
   source: { type: "string" },
   slideNumber: { type: "number" },
   totalSlides: { type: "number" },
@@ -65,6 +66,7 @@ const manifest = {
           { name: "stat", type: "string" },
           { name: "statLabel", type: "string" },
           { name: "body", type: "string", required: true },
+          { name: "rows", type: "string" },
           { name: "source", type: "string" },
           { name: "slideNumber", type: "number", required: true },
           { name: "totalSlides", type: "number", required: true },
