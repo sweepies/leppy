@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { briefingSlides, sendCards } from "../lib/cards";
+import { briefingCards, sendCards } from "../lib/cards";
 import { acknowledge } from "../lib/liveness";
 import get_briefing from "./get_briefing";
 
@@ -13,9 +13,11 @@ export default defineTool({
     void acknowledge(ctx, "cards", "Putting your cards together.");
     const briefing = await get_briefing.execute({}, ctx);
     if (!briefing || (briefing as { ok?: boolean }).ok === false) return { delivered: false, briefing };
-    const sent = await sendCards(ctx, briefingSlides(briefing), "Your morning briefing. Swipe through.");
-    return sent.delivered ? { delivered: true } : { delivered: false, briefing };
+    const sent = await sendCards(ctx, briefingCards(briefing));
+    // Either the cards went out, or Keiki texted the same content in their place.
+    if (sent.delivered || sent.sent_as_text) return { delivered: true };
+    return { delivered: false, briefing };
   },
-  // The cards and their caption are the answer: no text follows them.
+  // What Keiki sent is the answer: no text follows it.
   endsTurn: (output) => output.delivered === true,
 });

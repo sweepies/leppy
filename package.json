@@ -29,7 +29,8 @@
     "@types/node": "24.x",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "@onkeiki/agents": "^0.1.7"
   },
   "engines": {
     "node": "24.x"
