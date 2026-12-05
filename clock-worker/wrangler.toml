@@ -10,4 +10,4 @@ workers_dev = false
 crons = ["* * * * *"]
 
 [vars]
-TICK_URL = "https://leppy-ten.vercel.app/tick"
+TICK_URL = "https://leppy-ai.vercel.app/tick"

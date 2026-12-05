@@ -76,7 +76,7 @@ run = "pnpm exec tsx cards/publish.ts"
 [tasks.eval]
 description = "Run the Eve evals in evals/ against the deployed agent: mise run eval [-- <eval id>...]. LEPPY_EVAL_IDENTITY must say how to text as a test person (see evals/lib/people.ts); without it every eval skips"
 secrets = ["DATABASE_URL", "VERCEL_TOKEN"]
-run = "pnpm exec eve eval --url https://leppy-ten.vercel.app"
+run = "pnpm exec eve eval --url https://leppy-ai.vercel.app"
 
 [tasks."video:check"]
 description = "Check the launch video's HTML and that this machine can render it"
