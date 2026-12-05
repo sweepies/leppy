@@ -44,5 +44,38 @@ export async function sendNotice(phone: string, text: string): Promise<{ ok: boo
   }
 }
 
-/** Marks a message as coming from Leppy's own server. The instructions tell the model what to do with it. */
+/** Marks a message as coming from Leppy's own server. agent/hooks/notice.ts delivers the rest of it. */
 export const NOTICE_PREFIX = "LEPPY-NOTICE:";
+
+/** The text of the messages a turn opened with. */
+function turnText(turn: { input: readonly { kind: string; text?: string }[] } | null | undefined): string {
+  return (turn?.input ?? []).map((p) => (p.kind === "text" ? (p.text ?? "") : "")).join("\n");
+}
+
+// Keiki wraps a notice before the agent sees it: an opening line that starts
+// with WRAP_OPEN, the notice text, a blank line, then a paragraph that starts
+// with WRAP_CLOSE.
+const WRAP_OPEN = "[Platform notice";
+const WRAP_CLOSE = "\n\nThis turn delivers nothing on its own";
+
+/**
+ * The words to pass on if this turn was started by a notice from Leppy's
+ * server and by nothing else, otherwise null. Throws if it is such a notice
+ * but Keiki's wrapping is not the one known here, so that a changed format
+ * fails the turn instead of texting the wrapper to someone.
+ */
+export function noticeBody(turn: Parameters<typeof turnText>[0]): string | null {
+  const text = turnText(turn).trim();
+  if (!text.startsWith(WRAP_OPEN)) return null;
+  const start = text.indexOf(`\n${NOTICE_PREFIX}`);
+  if (start < 0) return null; // a platform notice from someone else: the model decides
+  const end = text.indexOf(WRAP_CLOSE, start);
+  if (end < 0) throw new Error("A LEPPY-NOTICE arrived in a wrapping this code does not know.");
+  const body = text.slice(start + 1 + NOTICE_PREFIX.length, end).trim();
+  if (!body) throw new Error("A LEPPY-NOTICE arrived with no text.");
+  return body;
+}
+
+export function isNoticeTurn(turn: Parameters<typeof turnText>[0]): boolean {
+  return noticeBody(turn) !== null;
+}
