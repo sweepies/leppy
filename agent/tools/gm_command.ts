@@ -110,7 +110,7 @@ async function stats(user: User): Promise<Row> {
     people_by_region: byRegion,
     stores: stores.size,
     claims: Object.fromEntries(claims.map((c) => [words[c.status] ?? c.status, { count: c.n, dollars: Math.round(Number(c.dollars) * 100) / 100 }])),
-    directives: directives.map((d) => ({ directive_id: Number(d.id), kind: d.kind, urgent: d.urgent || undefined, from: d.head_office ? "head office" : "a regional manager", says: d.body.length > 90 ? `${d.body.slice(0, 87)}...` : d.body, sent: `${span(d.age_s)} ago`, audience_now: d.audience, done: d.done, seen_not_done: d.seen, no_response: d.audience - d.done - d.seen })),
+    directives: directives.map((d) => ({ directive_id: Number(d.id), kind: d.kind, urgent: d.urgent || undefined, from: d.head_office ? "head office" : "a regional manager", says: d.body.length > 90 ? `${d.body.slice(0, 87)}...` : d.body, sent: `${span(d.age_s)} ago`, people_it_is_for: d.audience, done: d.done, seen_not_done: d.seen, no_response: d.audience - d.done - d.seen })),
     proactive_texts: paused?.value === true ? `paused ${span(paused.age_s)} ago` : "on",
   };
 }
