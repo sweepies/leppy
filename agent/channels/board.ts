@@ -1,4 +1,5 @@
 import { defineChannel, GET, POST, type InvokeToolFn } from "eve/channels";
+import { guide } from "../lib/abilities";
 import { boardFor } from "../lib/board";
 import { BOARD_AUTHENTICATOR, CLEARED_COOKIE, USED_LINK, boardPhone, endBoardSession, fromOwnSite, linkIsOpen, redeemBoardLink, sessionCookie } from "../lib/board-auth";
 import { leppy, type Row } from "../lib/db";
@@ -18,6 +19,7 @@ import { DEPLOYMENT_URL } from "../lib/site";
 //   POST /board/act     a button on the board: runs one of Leppy's tools as
 //                       the signed-in person, the same tool a text would run.
 //   POST /board/leave   ends the session.
+//   GET  /board/guide   what Leppy does and how to try it, for the public /guide page.
 //
 // Who the person is comes from the session row and `users`, read on every
 // request. Nothing in the request can name another person, store or region.
@@ -237,6 +239,8 @@ export default defineChannel({
         return json({ ok: false, says: "Your board could not be read just now. It will try again in a moment." }, 503);
       }
     }),
+    // The guide is public: a judge may open it before ever opening a board.
+    GET("/board/guide", async () => Response.json(guide(), { headers: { "cache-control": "public, max-age=60" } })),
     POST("/board/act", (request, { invokeTool }) => press(request, invokeTool)),
     POST("/board/leave", async (request) => {
       if (!fromOwnSite(request)) return json({ ok: false }, 403);

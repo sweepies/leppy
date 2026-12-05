@@ -39,7 +39,7 @@ export default await withEve({
     // The board's sign-in link, data and buttons (agent/channels/board.ts).
     { src: "^/b$", destination: agent },
     { src: "^/b/[^/]+$", destination: agent },
-    { src: "^/board/(data|act|leave)$", destination: agent },
+    { src: "^/board/(data|act|leave|guide)$", destination: agent },
     // Everything else is the board itself.
     { src: "^(.*)$", destination: { type: "service", service: "web" } },
   ],
