@@ -65,7 +65,6 @@ Most of what Leppy does involves a second person.
 | Voice notes | A manager with their hands full holds the microphone button and talks. Leppy acts on it as if it were typed |
 | Store know-how | A tip left by whoever had the job before you |
 | Cards | The briefing, par advice and "what can you do?" arrive as a swipeable stack of cards in FreshyMart's own design, drawn by Keiki's Cards capability from a template in `cards/` |
-| Your board | Text "board" for a one-tap link to a page already scoped to your job: what needs you, your numbers, sample paperwork and the same agent to ask. No login |
 | Your board | When an answer is wider than a text (four stores against four measures, a par table, a queue of decisions), Leppy texts a one-tap link to a page already scoped to that person, with buttons to decide and the same Leppy beside it |
 
 ## Try it
@@ -174,7 +173,7 @@ Useful while working:
 | Path | Contents |
 |---|---|
 | `agent/` | The agent: instructions, tools, hooks, web routes, shared code in `lib/` |
-| `apps/web/` | Your board: the Next.js app, drawn from the agent's `/board/data` |
+| `apps/web/` | Your board and the guide: the Next.js app, drawn from the agent's `/board/data` |
 | `vercel.ts` | The two services on one origin, and every agent route listed ahead of the board |
 | `db/` | Schemas and seed data for both databases |
 | `evals/` | Eve evals |
@@ -183,7 +182,6 @@ Useful while working:
 | `scripts/` | Database setup, the tool runner, the rehearsal |
 | `video/` | The launch video and its source (HyperFrames) |
 | `cards/` | Leppy's card design and the script that publishes it to Keiki |
-| `apps/web/` | The board and the guide (Next.js) |
 | `clock-worker/` | The Cloudflare Worker that ticks the clock: a stand-in for a Vercel cron |
 
 FreshyMart, its stores, its vendors, its policies and every number in this
