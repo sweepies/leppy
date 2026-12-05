@@ -46,3 +46,7 @@ run = "node scripts/db.mjs test-cleanup"
 [tasks.check]
 description = "Typecheck the project"
 run = "pnpm exec tsc"
+
+[tasks."forms:build"]
+description = "Bundle the claim form template in assets/forms/ into agent/lib/claim-form-template.ts"
+run = "node scripts/build-form-template.mjs"

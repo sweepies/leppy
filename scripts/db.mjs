@@ -58,6 +58,8 @@ async function setup() {
     // The read-only role may connect to the legacy database only.
     await c.query(`revoke connect on database "${leppyDb}" from public`)
     await c.query(`grant connect on database ${LEGACY_DB} to ${RO_ROLE}`)
+    // No query from Leppy may run on the customer's database for more than five seconds.
+    await c.query(`alter role ${RO_ROLE} set statement_timeout = '5s'`)
   })
   await resetLegacy()
   await resetLeppy()

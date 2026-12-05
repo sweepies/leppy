@@ -32,6 +32,10 @@ export async function notifyUser(userId: string, n: Notification): Promise<{ rec
   );
   const [u] = await leppy<{ phone: string; is_bot: boolean; last_seen_at: string | null }>("select phone, is_bot, last_seen_at from users where id = $1", [userId]);
   if (!u || u.is_bot) return { recorded: true, texted: false, reason: "not a real phone" };
+  // The game master can stop all unprompted texts. The row above still exists,
+  // so the person hears it on their next turn.
+  const paused = await leppy("select 1 from settings where key = 'texts_paused' and value = 'true'::jsonb");
+  if (paused.length) return { recorded: true, texted: false, reason: "paused by the game master" };
   // Count what has already been texted since this person last wrote.
   const [{ sent }] = await leppy<{ sent: string }>(
     "select count(*) as sent from notifications where user_id = $1 and sent_at is not null and sent_at > coalesce($2::timestamptz, '-infinity')",
