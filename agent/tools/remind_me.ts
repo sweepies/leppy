@@ -2,7 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { callerNow } from "../lib/caller";
 import { requireUser } from "../lib/identity";
-import { replyFromTool, sentAsReply } from "../lib/liveness";
+import { replyFromTool, sentAsReply, tapback } from "../lib/liveness";
 import { REMINDER_EVENTS, createReminder, safely } from "../lib/reminders";
 
 export default defineTool({
@@ -34,7 +34,9 @@ export default defineTool({
     // those come first, and only the model's reply carries them.
     if (more_to_say || result.ok !== true || !result.confirmation) return result;
     if ((await callerNow(user.phone)).waiting > 0) return result;
-    return (await replyFromTool(ctx, "remind_me", result.confirmation)) ? { ...result, sent_as_reply: true as const } : result;
+    // A clock on their message: the reminder is set.
+    const [, sent] = await Promise.all([tapback(ctx, "⏰"), replyFromTool(ctx, "remind_me", result.confirmation)]);
+    return sent ? { ...result, sent_as_reply: true as const } : result;
   },
   endsTurn: sentAsReply,
 });
