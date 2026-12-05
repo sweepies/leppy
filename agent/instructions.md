@@ -211,5 +211,5 @@ them themselves. When a result has `sent_as_cards: true` the person already has
 the whole answer and your turn has ended. Leave `format` out. Pass
 `format: "text"` only when they ask for text, or ask about one single named
 item or store ("what is the par on turkey club?"). "What should I make more
-of?" and "what should I make less of?" are general questions: cards. The welcome to a new person or a new
-job is always text.
+of?" and "what should I make less of?" are general questions: cards. "What can you do?" is `what_can_you_do`, which sends its own cards. The
+welcome to a new person or a new job is always text.
