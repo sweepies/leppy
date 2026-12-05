@@ -1,6 +1,7 @@
 import { defineHook } from "eve/hooks";
 import { leppy } from "../lib/db";
 import { isNoticeTurn, turnClient } from "../lib/keiki";
+import { tickWatches } from "../lib/watch-clock";
 
 // A ceiling on how many turns one person can take in the demo, so a single
 // enthusiastic phone cannot spend the whole model budget. Past the ceiling the
@@ -14,6 +15,8 @@ export default defineHook({
   events: {
     async "turn.started"(_event, ctx) {
       if (isNoticeTurn(ctx.turn)) return;
+      // Every message from anyone also moves the watch clock along.
+      void tickWatches();
       const phone = ctx.session.auth.current?.principalId;
       if (!phone) return;
       // Counting the turn also records that the person has replied, which is what
