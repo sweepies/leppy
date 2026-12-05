@@ -15,7 +15,7 @@ export default defineTool({
     try {
       const image = await loadImage(ctx, input);
       if (!image.ok) return image;
-      const read = await readPaperwork(user, "par_sheet", image, sheetSchema, sheetPrompt(), () => acknowledge(ctx, "par_sheet", "Got the par sheet. Reading it now, give me a few seconds."));
+      const read = await readPaperwork(user, "par_sheet", image, sheetSchema, sheetPrompt(), () => acknowledge(ctx, "par_sheet", "Got your photo. Reading it now, give me a few seconds."));
       if (!read.ok) return read;
       const reading = read.reading;
       // Every fresh reading is kept, so the same photo is never sent to the reader twice.

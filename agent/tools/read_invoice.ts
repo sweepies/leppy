@@ -15,7 +15,7 @@ export default defineTool({
     try {
       const image = await loadImage(ctx, input);
       if (!image.ok) return image;
-      const read = await readPaperwork(user, "invoice", image, invoiceSchema, invoicePrompt(), () => acknowledge(ctx, "invoice", "Got the invoice. Reading it now, give me a few seconds."));
+      const read = await readPaperwork(user, "invoice", image, invoiceSchema, invoicePrompt(), () => acknowledge(ctx, "invoice", "Got your photo. Reading it now, give me a few seconds."));
       if (!read.ok) return read;
       if (read.fresh) await keepReading(user, "invoice", image, read.reading);
       if (read.reading.document !== "invoice")
