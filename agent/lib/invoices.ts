@@ -48,7 +48,8 @@ const num = (v: unknown): number | null => (v == null ? null : Number(v));
 export async function requireInvoiceScope(user: User, store: number, dept: string | null): Promise<void> {
   if (!(await storesInScope(user)).includes(store))
     throw new NotAllowed(`This invoice is for store ${store}, but this person is a ${describeRole(user)}. They can only handle invoices for their own store${user.role === "regional_manager" ? "s" : ""}.`);
-  if (user.role === "dept_manager" && dept && dept !== user.dept_cd)
+  // Only a store manager, who has no department of their own, handles both departments' invoices.
+  if (user.role !== "store_manager" && dept && dept !== user.dept_cd)
     throw new NotAllowed(`This is a ${dept === "PRD" ? "produce" : "deli"} invoice, but this person is a ${describeRole(user)}. The ${dept === "PRD" ? "produce" : "deli"} manager or the store manager handles it.`);
 }
 

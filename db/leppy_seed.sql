@@ -21,16 +21,18 @@ insert into _str values
   (41, 'W03', 3, 1), (43, 'W03', 3, 2), (46, 'W03', 3, 3), (48, 'W03', 3, 4);
 
 -- ---------------------------------------------------------------------------
--- The deck: 36 slots.
+-- The deck: 39 slots.
 --
 -- Dealt one region at a time, so a small group all lands in the same region
 -- and can work with each other: with five people there is already a produce
--- manager, a deli manager and their regional manager at Kitsilano, plus a
--- second store. A big room fills all three regions. Within a region the first
--- store's two department managers come first, then the regional manager, then
--- that store's manager, so the fourth person completes all three levels at
--- one store. The other stores follow, each as produce, deli, store manager. After 36 people the deck starts again and
--- roles are shared.
+-- manager, a deli manager, their store manager and both of their regional
+-- managers at Kitsilano. A big room fills all three regions. A regional
+-- manager looks after one department across the region's stores, so each
+-- region has two: produce and deli. Within a region the first store's two
+-- department managers come first, then the produce regional manager, then
+-- that store's manager, then the deli regional manager. The other stores
+-- follow, each as produce, deli, store manager. After 39 people the deck
+-- starts again and roles are shared.
 --
 -- Kitsilano produce is the first slot dealt.
 -- ---------------------------------------------------------------------------
@@ -44,7 +46,10 @@ from orgs o, (
   select rgn_ord * 1000 + pos * 10 + 2, 'dept_manager', rgn_cd, str_nbr, 'DLI'
   from _str
   union all
-  select rgn_ord * 1000 + 13, 'regional_manager', rgn_cd, null, null
+  select rgn_ord * 1000 + 13, 'regional_manager', rgn_cd, null, 'PRD'
+  from _str where pos = 1
+  union all
+  select rgn_ord * 1000 + 15, 'regional_manager', rgn_cd, null, 'DLI'
   from _str where pos = 1
   union all
   select rgn_ord * 1000 + pos * 10 + 4, 'store_manager', rgn_cd, str_nbr, null

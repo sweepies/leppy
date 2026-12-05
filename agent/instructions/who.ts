@@ -13,6 +13,8 @@ async function storeName(n: number): Promise<string> {
   return storeNames.get(n) ?? `store ${n}`;
 }
 
+const dept = (cd: string, capital = false) => (cd === "PRD" ? (capital ? "Produce" : "produce") : capital ? "Deli" : "deli");
+
 export default defineDynamic(async (ctx) => {
   try {
     const phone = ctx.session.auth.current?.principalId;
@@ -31,6 +33,9 @@ export default defineDynamic(async (ctx) => {
       "These facts come from your own records as of this moment. They override anything said earlier in the conversation, which may be out of date: roles get swapped and locks get opened.",
       "",
       `- They are the ${describeRole(u)}${where}.`,
+      ...(u.role === "regional_manager" && u.dept_cd
+        ? [`- They look after ${dept(u.dept_cd)} only, across the stores in their region. ${dept(u.dept_cd === "PRD" ? "DLI" : "PRD", true)} claims, instructions, prices and transfers belong to the region's ${dept(u.dept_cd === "PRD" ? "DLI" : "PRD")} regional manager.`]
+        : []),
       u.name ? `- Their name is ${u.name}. Use it now and then, the way a colleague would.` : "- You do not know their name yet.",
       u.is_gm
         ? "- They ARE a game master. \"stats\", \"recall ...\", \"the trucks are here\", \"pause\" and \"resume\" are theirs to use: call `gm_command` every time, never answer from memory."

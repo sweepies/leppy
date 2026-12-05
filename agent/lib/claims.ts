@@ -1,10 +1,10 @@
 import { leppy, legacy, leppyTx, storyToday, type Row } from "./db";
-import { NotAllowed, requireRole, type User } from "./identity";
+import { NotAllowed, describeRole, regionalManagersFor, requireRole, type User } from "./identity";
 import { notifyUser } from "./notify";
 import { SITE_URL } from "./site";
 
-// Vendor credit claims: a store files one per invoice, a regional manager
-// approves or denies it, and an approved claim shows in the Accounts Payable
+// Vendor credit claims: a store files one per invoice, the regional manager
+// for the claim's department approves or denies it, and an approved claim shows in the Accounts Payable
 // inbox. Every write here is safe to repeat.
 
 export const REASONS: Record<string, string> = { PQ: "poor quality", DA: "damaged", SS: "short shipped" };
@@ -41,6 +41,11 @@ export function itemWord(desc: string): string {
 export function money(n: number): string {
   const v = Math.round(n * 100) / 100;
   return `$${Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** 'PRD' reads as 'produce', 'DLI' as 'deli'. */
+export function deptName(deptCd: string | null | undefined): string {
+  return deptCd === "PRD" ? "produce" : deptCd === "DLI" ? "deli" : "department";
 }
 
 export function cases(n: number): string {
@@ -95,7 +100,7 @@ export function personLabel(p: { name?: string | null; role?: string | null; dep
   if (!p || !p.role) return "someone";
   const dept = p.dept_cd === "PRD" ? "produce" : p.dept_cd === "DLI" ? "deli" : "department";
   const at = p.str_nbr ? ` at ${stores.get(Number(p.str_nbr))?.name ?? `store ${p.str_nbr}`}` : "";
-  const job = p.role === "regional_manager" ? `the regional manager for ${p.rgn_cd}` : p.role === "store_manager" ? `the store manager${at}` : `the ${dept} manager${at}`;
+  const job = p.role === "regional_manager" ? `the ${p.dept_cd ? `${dept} ` : ""}regional manager for ${p.rgn_cd}` : p.role === "store_manager" ? `the store manager${at}` : `the ${dept} manager${at}`;
   return p.name ? `${p.name}, ${job}` : job;
 }
 
@@ -217,9 +222,10 @@ function daysAgo(days: number): number {
 /**
  * Vendor items claimed by two or more stores in the last `days` days, in one
  * region or (rgn null) the whole chain, each with the item's spoilage trend.
+ * `dept` keeps it to one department's claims, as a regional manager sees them.
  * Denied claims do not count.
  */
-export async function claimPatterns(orgId: string, rgn: string | null, days = 7): Promise<Pattern[]> {
+export async function claimPatterns(orgId: string, rgn: string | null, days = 7, dept: string | null = null): Promise<Pattern[]> {
   const [stores, vendors] = await Promise.all([allStores(), allVendors()]);
   const rows = await leppy<Row>(
     `select c.vnd_id, l.itm_nbr, min(l.itm_desc) as itm_desc, array_agg(distinct c.str_nbr) as stores,
@@ -227,11 +233,12 @@ export async function claimPatterns(orgId: string, rgn: string | null, days = 7)
      from claims c join claim_lines l on l.claim_id = c.id
      where c.org_id = $1 and c.status <> 'denied' and c.submitted_at >= now() - make_interval(days => $2::int)
        and ($3::text is null or c.rgn_cd = $3)
+       and ($4::text is null or c.dept_cd = $4)
      group by c.vnd_id, l.itm_nbr
      having count(distinct c.str_nbr) >= 2
      order by count(distinct c.str_nbr) desc, sum(l.qty * l.price) desc
      limit 20`,
-    [orgId, days, rgn],
+    [orgId, days, rgn, dept],
   );
   if (!rows.length) return [];
 
@@ -283,8 +290,9 @@ const problem = (text: string, extra: Row = {}) => ({ ok: false as const, proble
 
 /**
  * File a claim for the person's own store, or add to the open claim for the
- * same invoice. Prices come from the item master. Notifies the region's
- * regional managers when the claim is new or has changed, never otherwise.
+ * same invoice. Prices come from the item master. Notifies the regional
+ * managers for the claim's department in the region when the claim is new or
+ * has changed, never otherwise.
  */
 export async function fileClaim(user: User, input: FileInput): Promise<Row> {
   requireRole(user, "dept_manager", "store_manager");
@@ -454,11 +462,13 @@ export async function fileClaim(user: User, input: FileInput): Promise<Row> {
 
   const [claim] = await loadClaims("c.id = $1", [outcome.claimId]);
   const view = await claimView(claim!);
-  const patterns = await claimPatterns(user.org_id, claim!.rgn_cd, 7).catch(() => [] as Pattern[]);
+  const patterns = await claimPatterns(user.org_id, claim!.rgn_cd, 7, claim!.dept_cd).catch(() => [] as Pattern[]);
   const pattern = patterns.find((p) => p.vnd_id === claim!.vnd_id && claim!.lines.some((l) => l.itm_nbr === p.itm_nbr));
 
-  // Regional managers hear once about a new claim, and once more each time its lines change.
-  const managers = await leppy<{ id: string }>("select id from users where org_id = $1 and role = 'regional_manager' and rgn_cd = $2 and not is_bot", [user.org_id, claim!.rgn_cd]);
+  // The department's regional managers hear once about a new claim, and once
+  // more each time its lines change. A produce claim never goes to the deli
+  // regional manager: with nobody in the right role it waits.
+  const managers = await regionalManagersFor(user.org_id, claim!.rgn_cd, claim!.dept_cd);
   let notified = 0;
   if (outcome.result !== "already_filed") {
     const changed = outcome.result !== "filed";
@@ -483,7 +493,7 @@ export async function fileClaim(user: User, input: FileInput): Promise<Row> {
     claim: view,
     pattern: pattern?.sentence,
     regional_managers_told: notified,
-    waiting_on: managers.length ? "the regional manager's approval" : "a regional manager: nobody holds that role in this region yet, so the claim waits until someone does",
+    waiting_on: managers.length ? "the regional manager's approval" : `a ${claim!.dept_cd === "DLI" ? "deli" : "produce"} regional manager: nobody holds that role in this region yet, so the claim waits until someone does`,
     note: poNote,
   };
 }
@@ -500,8 +510,8 @@ export function formLink(claimId: string | number): string {
 }
 
 /**
- * Approve or deny pending claims in the regional manager's own region. The
- * update only touches claims still pending, so the first decision wins and a
+ * Approve or deny pending claims of the regional manager's own department in
+ * their own region. The update only touches claims still pending, so the first decision wins and a
  * repeat reports who decided and when.
  */
 export async function decideClaims(user: User, input: DecideInput): Promise<Row> {
@@ -515,18 +525,19 @@ export async function decideClaims(user: User, input: DecideInput): Promise<Row>
   if (input.claim_id) {
     const [c] = await loadClaims("c.org_id = $1 and c.id = $2", [user.org_id, input.claim_id]);
     if (!c) return problem(`There is no claim ${input.claim_id}.`);
-    if (c.rgn_cd !== user.rgn_cd) throw new NotAllowed(`Claim ${c.id} is from ${stores.get(c.str_nbr)?.name ?? "a store"} in region ${c.rgn_cd}. This person is the regional manager for ${user.rgn_cd} and can only decide claims from their own region.`);
+    if (c.rgn_cd !== user.rgn_cd) throw new NotAllowed(`Claim ${c.id} is from ${stores.get(c.str_nbr)?.name ?? "a store"} in region ${c.rgn_cd}. This person is the ${describeRole(user)} and can only decide claims from their own region.`);
+    if (c.dept_cd !== user.dept_cd) throw new NotAllowed(`Claim ${c.id} is a ${deptName(c.dept_cd)} claim. This person is the ${describeRole(user)} and can only decide ${deptName(user.dept_cd)} claims; the ${deptName(c.dept_cd)} regional manager decides this one.`);
     ids = [c.id];
   } else {
     const item = input.item?.trim();
     const pending = await leppy<{ id: string }>(
       `select c.id from claims c
-       where c.org_id = $1 and c.rgn_cd = $2 and c.status = 'pending_rm'
+       where c.org_id = $1 and c.rgn_cd = $2 and c.dept_cd = $4 and c.status = 'pending_rm'
          and ($3::text is null or exists (select 1 from claim_lines l where l.claim_id = c.id and (l.itm_desc ilike '%' || $3 || '%' or l.itm_nbr::text = $3)))
        order by c.submitted_at limit 40`,
-      [user.org_id, user.rgn_cd, item || null],
+      [user.org_id, user.rgn_cd, item || null, user.dept_cd],
     );
-    if (!pending.length) return { ok: true, decided: [], nothing_pending: true, what_happened: `No claims${item ? ` with ${item}` : ""} are waiting in this region. Nothing was changed.` };
+    if (!pending.length) return { ok: true, decided: [], nothing_pending: true, what_happened: `No ${deptName(user.dept_cd)} claims${item ? ` with ${item}` : ""} are waiting in this region. Nothing was changed.` };
     ids = pending.map((p) => p.id);
   }
 
@@ -534,10 +545,10 @@ export async function decideClaims(user: User, input: DecideInput): Promise<Row>
   const won = await leppy<{ id: string }>(
     input.decision === "approve"
       ? `update claims set status = 'sent', decided_by = $2, decided_at = now(), sent_to_ap_at = now(), form_ref = '/ap/claims/' || id || '.xlsx'
-         where id = any($1::bigint[]) and status = 'pending_rm' and rgn_cd = $3 returning id`
-      : `update claims set status = 'denied', decided_by = $2, decided_at = now(), denial_reason = $4
-         where id = any($1::bigint[]) and status = 'pending_rm' and rgn_cd = $3 returning id`,
-    input.decision === "approve" ? [ids, user.id, user.rgn_cd] : [ids, user.id, user.rgn_cd, reason],
+         where id = any($1::bigint[]) and status = 'pending_rm' and rgn_cd = $3 and dept_cd = $4 returning id`
+      : `update claims set status = 'denied', decided_by = $2, decided_at = now(), denial_reason = $5
+         where id = any($1::bigint[]) and status = 'pending_rm' and rgn_cd = $3 and dept_cd = $4 returning id`,
+    input.decision === "approve" ? [ids, user.id, user.rgn_cd, user.dept_cd] : [ids, user.id, user.rgn_cd, user.dept_cd, reason],
   );
   const wonIds = new Set(won.map((w) => w.id));
   const claims = await loadClaims("c.id = any($1::bigint[])", [ids]);

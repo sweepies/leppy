@@ -74,7 +74,7 @@ async function stats(user: User): Promise<Row> {
     "select rgn_cd, role, dept_cd, count(*)::int as n from users where org_id = $1 and not is_bot group by rgn_cd, role, dept_cd order by rgn_cd",
     [user.org_id],
   );
-  const job = (h: { role: string; dept_cd: string | null }) => (h.role === "regional_manager" ? "regional_managers" : h.role === "store_manager" ? "store_managers" : h.dept_cd === "PRD" ? "produce_managers" : "deli_managers");
+  const job = (h: { role: string; dept_cd: string | null }) => (h.role === "regional_manager" ? (h.dept_cd === "DLI" ? "deli_regional_managers" : "produce_regional_managers") : h.role === "store_manager" ? "store_managers" : h.dept_cd === "PRD" ? "produce_managers" : "deli_managers");
   const byRegion: Record<string, Record<string, number>> = {};
   const byRole: Record<string, number> = {};
   for (const h of heads) {

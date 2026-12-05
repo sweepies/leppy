@@ -53,7 +53,7 @@ description = "Bundle the claim form template in assets/forms/ into agent/lib/cl
 run = "node scripts/build-form-template.mjs"
 
 [tasks.rehearse]
-description = "Play the demo's whole story as three made-up people through Leppy's tools and check each step"
+description = "Play the demo's whole story as four made-up people through Leppy's tools and check each step"
 secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED", "LEGACY_DATABASE_URL", "KEIKI_API_KEY"]
 run = "pnpm exec tsx scripts/rehearse.ts"
 

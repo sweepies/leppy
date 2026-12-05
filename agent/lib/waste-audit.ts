@@ -125,6 +125,9 @@ function gapPhrase(l: WasteLine): string {
 function refuseProduce(user: User): void {
   if (user.role === "dept_manager" && user.dept_cd !== "DLI")
     throw new NotAllowed(`This check compares the deli's production sheets against the tills, so it is for the deli. This person is a ${describeRole(user)}; their store's deli manager or store manager can ask.`);
+  // Across a region the deli is the deli regional manager's.
+  if (user.role === "regional_manager" && user.dept_cd !== "DLI")
+    throw new NotAllowed(`This check compares the deli's production sheets against the tills, so it is for the deli. This person is a ${describeRole(user)}; the region's deli regional manager can ask.`);
 }
 
 /** The audit as the waste_audit tool returns it: one store in full, or a region's stores with a material gap. */
@@ -185,11 +188,12 @@ export async function wasteAudit(user: User, askedStore?: number, days = DEFAULT
 
 /**
  * One sentence for the briefing when deli product is going unaccounted for in
- * what this person can see, or null when everything balances, the person is a
- * produce manager, or the figures cannot be read.
+ * what this person can see, or null when everything balances, the person
+ * looks after produce (at a store or across a region), or the figures cannot
+ * be read.
  */
 export async function wasteAlertFor(user: User): Promise<string | null> {
-  if (user.role === "dept_manager" && user.dept_cd !== "DLI") return null;
+  if (user.role !== "store_manager" && user.dept_cd !== "DLI") return null;
   try {
     const scope = await scopeOf(user);
     const { audits } = await auditStores(user.org_id, scope.stores);

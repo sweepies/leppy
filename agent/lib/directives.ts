@@ -1,7 +1,7 @@
 import { leppy, leppyTx, storyToday, type Row } from "./db";
-import { NotAllowed, type User } from "./identity";
+import { NotAllowed, describeRole, type User } from "./identity";
 import { notifyUser } from "./notify";
-import { allStores, personLabel, regionNames, span, type Store } from "./claims";
+import { allStores, deptName, personLabel, regionNames, span, type Store } from "./claims";
 
 // Directives travel down the chain (a task, a goal, a policy) and roll-ups
 // come back up. People join and swap roles all day, so the audience of a
@@ -95,14 +95,16 @@ export interface SendInput {
   body: string;
   audience_department?: "produce" | "deli";
   audience_store?: number;
+  include_store_managers?: boolean;
   due_on?: string;
   urgent?: boolean;
   all_regions?: boolean;
 }
 
 /**
- * Send a directive from a regional manager to their own region, or from a
- * game master to all regions. One per sender every two minutes; the same
+ * Send a directive from a regional manager to their own department's managers
+ * in their own region (and the store managers when asked), or from a game
+ * master to all regions. One per sender every two minutes; the same
  * words again within ten minutes return the directive already sent.
  */
 export async function sendDirective(user: User, input: SendInput): Promise<Row> {
@@ -125,7 +127,14 @@ export async function sendDirective(user: User, input: SendInput): Promise<Row> 
     str = store.number;
     rgn = store.rgn_cd;
   }
-  const dept = input.audience_department === "produce" ? "PRD" : input.audience_department === "deli" ? "DLI" : null;
+  const asked = input.audience_department === "produce" ? "PRD" : input.audience_department === "deli" ? "DLI" : null;
+  // A regional manager speaks to their own department: it is the default, and the other one is refused.
+  if (!headOffice && asked && asked !== user.dept_cd) {
+    throw new NotAllowed(`This person is the ${describeRole(user)}, so they can only send instructions to ${deptName(user.dept_cd)} managers (and store managers). The ${deptName(asked)} managers take theirs from the ${deptName(asked)} regional manager.`);
+  }
+  const dept = headOffice ? asked : user.dept_cd;
+  // Store managers are only a separate choice when a department is named; with none, everyone is addressed.
+  const storeManagersToo = dept !== null && input.include_store_managers === true;
 
   const today = storyToday().date;
   if (input.due_on) {
@@ -149,9 +158,9 @@ export async function sendDirective(user: User, input: SendInput): Promise<Row> 
       const [last] = await q<{ age_s: number }>("select extract(epoch from now() - max(created_at))::int as age_s from directives where created_by = $1", [user.id]);
       if (last?.age_s != null && last.age_s < SEND_GAP_SECONDS) return { wait: SEND_GAP_SECONDS - last.age_s };
       const [d] = await q<Directive>(
-        `insert into directives as d (org_id, kind, body, created_by, audience_rgn_cd, audience_str_nbr, audience_dept_cd, starts_on, due_on, urgent)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${DIRECTIVE_COLUMNS}`,
-        [user.org_id, input.kind, body, user.id, rgn, str, dept, today, input.due_on ?? null, input.urgent ?? false],
+        `insert into directives as d (org_id, kind, body, created_by, audience_rgn_cd, audience_str_nbr, audience_dept_cd, audience_store_managers, starts_on, due_on, urgent)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${DIRECTIVE_COLUMNS}`,
+        [user.org_id, input.kind, body, user.id, rgn, str, dept, storeManagersToo, today, input.due_on ?? null, input.urgent ?? false],
       );
       return { created: d! };
     });
@@ -203,7 +212,7 @@ const open = (sql: string, todayParam: number) => sql.replace("$TODAY", `$${toda
 export async function directivesFor(user: User): Promise<(Directive & { my_status: "seen" | "done" | null; my_note: string | null; answered_s: number | null; sender: Row | null })[]> {
   return leppy(
     `select ${DIRECTIVE_COLUMNS}, a.status as my_status, a.note as my_note, extract(epoch from now() - a.updated_at)::int as answered_s,
-            case when s.id is null then null else json_build_object('name', s.name, 'role', s.role, 'rgn_cd', s.rgn_cd) end as sender
+            case when s.id is null then null else json_build_object('name', s.name, 'role', s.role, 'rgn_cd', s.rgn_cd, 'dept_cd', s.dept_cd) end as sender
      from directives d
      join users u on u.id = $1
      left join directive_acks a on a.directive_id = d.id and a.user_id = u.id
@@ -320,17 +329,19 @@ interface RollUp {
 
 /**
  * Who is in a directive's audience right now and how each has answered,
- * grouped by store. `onlyRgn` narrows it to one region.
+ * grouped by store. `onlyRgn` narrows it to one region, and `onlyDept` to
+ * one department's managers and the store managers.
  */
-export async function rollUp(d: Directive, onlyRgn: string | null, stores: Map<number, Store>): Promise<RollUp> {
+export async function rollUp(d: Directive, onlyRgn: string | null, stores: Map<number, Store>, onlyDept: string | null = null): Promise<RollUp> {
   const people = await leppy<Row>(
     `select u.id, u.name, u.role, u.dept_cd, u.str_nbr, u.rgn_cd, a.status, a.note, extract(epoch from now() - a.updated_at)::int as answered_s
      from directives d
      join users u on ${IN_AUDIENCE}
      left join directive_acks a on a.directive_id = d.id and a.user_id = u.id
      where d.id = $1 and ($2::text is null or u.rgn_cd = $2)
+       and ($3::text is null or u.dept_cd = $3 or u.role = 'store_manager')
      order by u.str_nbr, u.role, u.dept_cd, u.id`,
-    [d.id, onlyRgn],
+    [d.id, onlyRgn, onlyDept],
   );
   const counts = {
     audience: people.length,
@@ -367,7 +378,10 @@ export async function rollUp(d: Directive, onlyRgn: string | null, stores: Map<n
   return { counts, by_store };
 }
 
-/** The live roll-up of one directive, for its sender, a regional manager of its region, or a game master. */
+/**
+ * The live roll-up of one directive, for its sender, a regional manager of
+ * its region whose department it was sent to, or a game master.
+ */
 export async function directiveStatus(user: User, input: { directive_id?: number; latest?: boolean }): Promise<Row> {
   const regional = user.role === "regional_manager";
   if (!regional && !user.is_gm) {
@@ -380,23 +394,28 @@ export async function directiveStatus(user: User, input: { directive_id?: number
   if (input.directive_id) {
     [d] = await leppy<Directive>(`select ${DIRECTIVE_COLUMNS} from directives d where d.org_id = $1 and d.id = $2`, [user.org_id, input.directive_id]);
     if (!d) return problem(`There is no instruction ${input.directive_id}.`);
-    const mayView = user.is_gm || d.created_by === user.id || (regional && (d.audience_rgn_cd === null || d.audience_rgn_cd === user.rgn_cd));
-    if (!mayView) throw new NotAllowed(`Instruction ${d.id} was sent to another region. This person can only see roll-ups for their own region, ${user.rgn_cd}.`);
+    const mine = user.is_gm || d.created_by === user.id;
+    if (!mine && !(regional && (d.audience_rgn_cd === null || d.audience_rgn_cd === user.rgn_cd))) throw new NotAllowed(`Instruction ${d.id} was sent to another region. This person can only see roll-ups for their own region, ${user.rgn_cd}.`);
+    if (!mine && d.audience_dept_cd !== null && d.audience_dept_cd !== user.dept_cd) throw new NotAllowed(`Instruction ${d.id} was sent to ${deptName(d.audience_dept_cd)} managers. This person is the ${describeRole(user)} and can only see roll-ups for ${deptName(user.dept_cd)}.`);
   } else {
     // The latest one this person sent, or failing that the latest one they may see.
     [d] = await leppy<Directive>(
       `select ${DIRECTIVE_COLUMNS} from directives d
        where d.org_id = $1 and d.cancelled_at is null
-         and ($4::boolean or d.created_by = $2 or ($5::boolean and (d.audience_rgn_cd is null or d.audience_rgn_cd = $3)))
+         and ($4::boolean or d.created_by = $2 or ($5::boolean and (d.audience_rgn_cd is null or d.audience_rgn_cd = $3)
+                                                   and (d.audience_dept_cd is null or d.audience_dept_cd = $6)))
        order by (d.created_by is not distinct from $2) desc, d.created_at desc limit 1`,
-      [user.org_id, user.id, user.rgn_cd, user.is_gm, regional],
+      [user.org_id, user.id, user.rgn_cd, user.is_gm, regional, user.dept_cd],
     );
     if (!d) return problem("No instruction has been sent yet, so there is nothing to report on.");
   }
 
-  // A regional manager looking at a chain-wide directive sees their own region's people.
-  const narrow = !user.is_gm && d.created_by !== user.id && d.audience_rgn_cd === null ? user.rgn_cd : null;
-  const roll = await rollUp(d, narrow, stores);
+  // A regional manager looking at a directive they did not send sees their own
+  // region's people, and of an every-department one their own department's.
+  const other = !user.is_gm && d.created_by !== user.id;
+  const narrow = other && d.audience_rgn_cd === null ? user.rgn_cd : null;
+  const narrowDept = other && regional && d.audience_dept_cd === null ? user.dept_cd : null;
+  const roll = await rollUp(d, narrow, stores, narrowDept);
   const { audience, done, seen_not_done, no_response } = roll.counts;
   const [sender] = d.created_by ? await leppy<Row>("select name, role, rgn_cd, str_nbr, dept_cd from users where id = $1", [d.created_by]) : [];
   const regions = await regionNames();
@@ -409,7 +428,7 @@ export async function directiveStatus(user: User, input: { directive_id?: number
     from: d.created_by === null ? "head office" : d.created_by === user.id ? "this person" : personLabel(sender, stores),
     sent: `${span(d.age_s)} ago`,
     sent_to: audienceWords(d, stores),
-    showing: narrow ? `only ${regions.get(narrow) ?? narrow} (region ${narrow})` : undefined,
+    showing: narrow || narrowDept ? `only ${[narrowDept ? `${deptName(narrowDept)} managers and store managers` : "", narrow ? `${regions.get(narrow) ?? narrow} (region ${narrow})` : ""].filter(Boolean).join(" in ")}` : undefined,
     due: d.due_on ?? undefined,
     cancelled: d.cancelled_at ? true : undefined,
     counts: roll.counts,
@@ -425,8 +444,8 @@ export async function directiveStatus(user: User, input: { directive_id?: number
 /**
  * A task that follows from a decision and is sent by code on the decider's
  * behalf: for example a price change the stores must put on the shelf. It
- * goes to one department's managers and the store managers in the decider's
- * region, and is tracked like any other instruction, so "who has done it?"
+ * goes to the decider's own department's managers and the store managers in
+ * their region, and is tracked like any other instruction, so "who has done it?"
  * works. The same words from the same person are never sent twice.
  */
 export async function relayTask(sender: User, input: { dept_cd: "PRD" | "DLI"; body: string }): Promise<{ directive_id: number; people: number; texted: number; repeat: boolean }> {

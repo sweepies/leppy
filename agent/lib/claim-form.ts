@@ -23,7 +23,7 @@ export function claimNumber(c: Pick<Claim, "id" | "str_nbr" | "claim_date">): st
 /** Who to write in a name box: the name when known, otherwise the job. */
 function signature(p: { name?: string | null; role?: string | null; dept_cd?: string | null; str_nbr?: number | null; rgn_cd?: string | null } | null, fallback: string): string {
   if (!p?.role) return fallback;
-  const job = p.role === "regional_manager" ? `Regional Manager, ${p.rgn_cd}` : p.role === "store_manager" ? `Store ${p.str_nbr} Manager` : `Store ${p.str_nbr} ${p.dept_cd === "PRD" ? "Produce" : "Deli"} Manager`;
+  const job = p.role === "regional_manager" ? `${p.dept_cd === "PRD" ? "Produce " : p.dept_cd === "DLI" ? "Deli " : ""}Regional Manager, ${p.rgn_cd}` : p.role === "store_manager" ? `Store ${p.str_nbr} Manager` : `Store ${p.str_nbr} ${p.dept_cd === "PRD" ? "Produce" : "Deli"} Manager`;
   return p.name ? `${p.name} (${job})` : job;
 }
 

@@ -288,7 +288,7 @@ function who(p: Row | null, me: User, stores: Map<number, Store>): string {
   if (!p?.id) return "someone who has since left";
   if (String(p.id) === String(me.id)) return "you";
   const at = p.str_nbr ? ` at ${stores.get(Number(p.str_nbr))?.name ?? `store ${p.str_nbr}`}` : "";
-  const job = p.role === "store_manager" ? `the store manager${at}` : p.role === "dept_manager" ? `the ${deptWord(p.dept_cd)} manager${at}` : "a regional manager";
+  const job = p.role === "store_manager" ? `the store manager${at}` : p.role === "dept_manager" ? `the ${deptWord(p.dept_cd)} manager${at}` : `a ${p.dept_cd ? `${deptWord(p.dept_cd)} ` : ""}regional manager`;
   return `${p.name ? `${p.name}, ` : ""}${job}`;
 }
 
@@ -584,12 +584,15 @@ export async function myTransfers(user: User, input: MineInput): Promise<Row> {
     }
   }
 
-  // What the person may see: their store's transfers in either direction, or their region's.
+  // What the person may see: their store's transfers in either direction, or
+  // for a regional manager their own department's items across the region.
   const where = ["t.org_id = $1"];
   const params: unknown[] = [user.org_id];
   if (user.role === "regional_manager") {
     params.push(user.rgn_cd);
     where.push(`t.rgn_cd = $${params.length}`);
+    params.push(user.dept_cd);
+    where.push(`t.dept_cd = $${params.length}`);
   } else {
     if (user.str_nbr === null) throw new NotAllowed("This person has no store, so there are no transfers to show them.");
     params.push(Number(user.str_nbr));
@@ -620,7 +623,7 @@ export async function myTransfers(user: User, input: MineInput): Promise<Row> {
   return {
     ok: true,
     ...acted,
-    scope: user.role === "regional_manager" ? `region ${user.rgn_cd}` : `${stores.get(mine!)?.name ?? `store ${mine}`}${user.role === "dept_manager" ? `, ${deptWord(user.dept_cd ?? "")}` : ""}`,
+    scope: user.role === "regional_manager" ? `${deptWord(user.dept_cd ?? "")} items in region ${user.rgn_cd}` : `${stores.get(mine!)?.name ?? `store ${mine}`}${user.role === "dept_manager" ? `, ${deptWord(user.dept_cd ?? "")}` : ""}`,
     summary: user.role === "regional_manager" ? `${open.length} open in the region` : parts.length ? list(parts) : "Nothing open",
     open: open.map((t) => transferView(t, user, stores)),
     recent: rows.filter((t) => !open.includes(t)).map((t) => transferView(t, user, stores)),

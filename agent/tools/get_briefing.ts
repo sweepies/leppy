@@ -61,7 +61,8 @@ async function cateringToday(store: number) {
  * Open goals, tasks and policies addressed to this person: every audience
  * column is either empty (everyone at that level) or matches them. A manager
  * above a department or store also sees what was sent to the people under
- * them, marked with who it was for. Their own directives and the ones they
+ * them, marked with who it was for: a store manager both departments', a
+ * regional manager their own department's. Their own directives and the ones they
  * have marked done are left out. The store-manager flag is read through
  * to_jsonb so the query also runs on a database that has no such column.
  */
@@ -117,7 +118,7 @@ async function sandwichGoal(user: User, store: number, directives: Awaited<Retur
 
 export default defineTool({
   description:
-    "The person's morning briefing as data, for their role. Produce manager: yesterday's produce sales against last year, today's deliveries with the biggest lines, tomorrow's deliveries. Deli manager: yesterday's deli sales against last year, today's catering orders, the weekly sandwich-waste goal and where they stand, and the item driving it. Store manager: both departments in brief. Regional manager: each store's sales yesterday against last year, and region totals. Always includes open goals and directives addressed to them. Call it when someone has just joined, says good morning, or asks for their briefing, what's on today, or how yesterday went. Turn it into two short texts' worth of plain sentences.",
+    "The person's morning briefing as data, for their role. Produce manager: yesterday's produce sales against last year, today's deliveries with the biggest lines, tomorrow's deliveries. Deli manager: yesterday's deli sales against last year, today's catering orders, the weekly sandwich-waste goal and where they stand, and the item driving it. Store manager: both departments in brief. Regional manager: their own department's sales yesterday at each store in the region against last year, and that department's region total (a produce regional manager gets produce only, a deli regional manager deli only). Always includes open goals and directives addressed to them. Call it when someone has just joined, says good morning, or asks for their briefing, what's on today, or how yesterday went. Turn it into two short texts' worth of plain sentences.",
   inputSchema: z.object({}),
   async execute(_input, ctx) {
     const { user } = await requireUser(ctx);
@@ -129,15 +130,18 @@ export default defineTool({
       const missing = sales.length ? undefined : "No sales were posted for yesterday.";
 
       if (user.role === "regional_manager") {
-        const stores = scope.stores.map((s) => ({ store: s.number, name: s.name, ...salesLine(sales.filter((r) => r.store === s.number)) }));
+        // A regional manager's figures are their own department's, store by store.
+        const theirs = sales.filter((r) => r.dept === user.dept_cd);
+        const stores = scope.stores.map((s) => ({ store: s.number, name: s.name, ...salesLine(theirs.filter((r) => r.store === s.number)) }));
         return {
           ...head,
           region: scope.rgn_cd,
+          department: DEPT_NAME[user.dept_cd ?? ""] ?? null,
+          sales_are: `${DEPT_NAME[user.dept_cd ?? ""] ?? "department"} sales only`,
           stores,
-          region_total: salesLine(sales),
-          region_by_department: { produce: salesLine(sales.filter((r) => r.dept === "PRD")), deli: salesLine(sales.filter((r) => r.dept === "DLI")) },
+          region_total: salesLine(theirs),
           goals_and_directives: directives,
-          missing,
+          missing: theirs.length ? undefined : "No sales were posted for yesterday.",
         };
       }
 

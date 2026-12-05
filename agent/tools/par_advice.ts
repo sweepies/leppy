@@ -7,13 +7,15 @@ const sum = (lines: ParLine[], f: (l: ParLine) => number) => lines.reduce((a, l)
 
 export default defineTool({
   description:
-    "What the deli should make: for each sandwich and sushi item over the last 28 days, the par, the average made, sold and thrown out per day, how many days it sold out, dollars thrown out per day and per month, and a suggested par with the reason. Use it for 'where is my waste coming from', 'what should I make tomorrow', 'are my pars right'. For a deli or store manager it covers their store. For a regional manager it summarises every store in the region; pass str_nbr for one store's full detail.",
+    "What the deli should make: for each sandwich and sushi item over the last 28 days, the par, the average made, sold and thrown out per day, how many days it sold out, dollars thrown out per day and per month, and a suggested par with the reason. Use it for 'where is my waste coming from', 'what should I make tomorrow', 'are my pars right'. For a deli or store manager it covers their store. For a deli regional manager it summarises every store in the region; pass str_nbr for one store's full detail. A produce manager or produce regional manager is refused: pars are the deli's.",
   inputSchema: z.object({
-    str_nbr: z.number().int().optional().describe("Regional managers only: one store in their region to see in full. Leave out otherwise."),
+    str_nbr: z.number().int().optional().describe("Deli regional managers only: one store in their region to see in full. Leave out otherwise."),
   }),
   async execute({ str_nbr }, ctx) {
     const { user } = await requireUser(ctx);
     if (user.role === "dept_manager" && user.dept_cd !== "DLI") throw new NotAllowed(`Pars are for the deli. This person is a ${describeRole(user)}; their store's deli manager or store manager can ask.`);
+    // Across a region the deli is the deli regional manager's.
+    if (user.role === "regional_manager" && user.dept_cd !== "DLI") throw new NotAllowed(`Pars are for the deli. This person is a ${describeRole(user)}; the region's deli regional manager can ask.`);
     return plainProblems(async () => {
       const scope = await scopeOf(user);
       const store = storeInScope(scope, str_nbr);

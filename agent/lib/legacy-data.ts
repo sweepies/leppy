@@ -60,7 +60,12 @@ async function allStores() {
   return storeCache.rows;
 }
 
-/** A department or store manager sees their own store. A regional manager sees their region's stores. */
+/**
+ * A department or store manager sees their own store. A regional manager sees
+ * their region's stores. The scope is stores only: which department's figures
+ * a person is given is decided by each purpose-built tool (the briefing, par
+ * advice, the waste audit, watches), not by the SQL guard below.
+ */
 export async function scopeOf(user: User): Promise<Scope> {
   const all = await allStores();
   const regional = user.role === "regional_manager";
@@ -401,7 +406,7 @@ export interface SavedQuery {
 
 const SAVED_COLUMNS = `q.name, q.description, q.sql, q.params, q.created_by, q.created_at, q.run_count,
   case when u.id is null then 'Leppy''s starter set'
-       else coalesce(u.name || ', ', '') || case u.role when 'regional_manager' then 'regional manager ' || u.rgn_cd
+       else coalesce(u.name || ', ', '') || case u.role when 'regional_manager' then case u.dept_cd when 'PRD' then 'produce ' when 'DLI' then 'deli ' else '' end || 'regional manager ' || u.rgn_cd
             when 'store_manager' then 'store manager at store ' || u.str_nbr
             else case u.dept_cd when 'PRD' then 'produce' else 'deli' end || ' manager at store ' || u.str_nbr end
   end as saved_by`;

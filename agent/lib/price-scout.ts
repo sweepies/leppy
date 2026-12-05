@@ -1,13 +1,13 @@
 import { allStores, itemName, money, regionNames, span } from "./claims";
 import { leppy, legacy, leppyTx, type Row } from "./db";
 import { relayTask } from "./directives";
-import { NotAllowed, requireRole, type User } from "./identity";
+import { NotAllowed, describeRole, regionalManagersFor, requireRole, type User } from "./identity";
 import { storyDay } from "./legacy-data";
 import { notifyUser } from "./notify";
 
 // Competitor prices: a manager sees a competitor's price and texts it, Leppy
 // works out what matching would cost across the region, and the regional
-// manager decides. Leppy never changes a price: the legacy database is
+// manager for the item's department decides. Leppy never changes a price: the legacy database is
 // read-only and the decision goes to pricing.
 
 // A price outside a quarter to four times ours is probably a different pack
@@ -25,7 +25,7 @@ const round = (n: number, places = 0) => Math.round(n * 10 ** places) / 10 ** pl
 
 function jobOf(u: Pick<User, "role" | "dept_cd">): string {
   if (u.role === "store_manager") return "store manager";
-  if (u.role === "regional_manager") return "regional manager";
+  if (u.role === "regional_manager") return `${u.dept_cd ? `${DEPT_WORD[u.dept_cd]} ` : ""}regional manager`;
   return `${DEPT_WORD[u.dept_cd ?? ""] ?? "department"} manager`;
 }
 
@@ -334,9 +334,10 @@ export async function reportCompetitorPrice(user: User, input: PriceInput): Prom
     ? `${storeName} corrected the ${r.competitor} price on ${what}: ${price(r.their_price, r.uom_cd)}, changed from ${money(r.previous_price ?? 0)}.`
     : `${storeName} spotted ${r.competitor} selling ${what} at ${price(r.their_price, r.uom_cd)}.`;
   const body = `${opening}${too} ${matchSentences(r, region)}`;
-  // A regional manager hears once about a report and once more for each new price on it.
+  // The item's department's regional manager hears once about a report and
+  // once more for each new price on it. With nobody in that role it waits.
   const ref = outcome.result === "price_changed" ? `price:${r.id}:${r.their_price.toFixed(2)}` : `price:${r.id}`;
-  const managers = await leppy<{ id: string }>("select id from users where org_id = $1 and role = 'regional_manager' and rgn_cd = $2 and not is_bot", [user.org_id, rgnCd]);
+  const managers = await regionalManagersFor(user.org_id, rgnCd, r.dept_cd);
   let told = 0;
   for (const m of managers) if ((await notifyUser(m.id, { kind: "price_report", ref, body })).recorded) told++;
 
@@ -359,16 +360,16 @@ export async function reportCompetitorPrice(user: User, input: PriceInput): Prom
 // Listing and deciding.
 // ---------------------------------------------------------------------------
 
-/** A regional manager's open reports, oldest first; a store's own reports, newest first. */
+/** A regional manager's open reports for items in their department, oldest first; a store's own reports, newest first. */
 export async function listPriceReports(user: User): Promise<Row> {
   if (user.role === "regional_manager") {
-    const open = await leppy<Report>(`${REPORT_SELECT} where r.org_id = $1 and r.rgn_cd = $2 and r.status = 'open' order by r.reported_at, r.id limit 40`, [user.org_id, user.rgn_cd]);
+    const open = await leppy<Report>(`${REPORT_SELECT} where r.org_id = $1 and r.rgn_cd = $2 and r.dept_cd = $3 and r.status = 'open' order by r.reported_at, r.id limit 40`, [user.org_id, user.rgn_cd, user.dept_cd]);
     const views = await Promise.all(open.map((r) => reportView(r, user)));
     const dollars = views.reduce((t, v) => t + Math.max(0, Number(v.weekly_dollars_if_matched)), 0);
     return {
       ok: true,
       open: views,
-      summary: open.length ? `${open.length} competitor ${open.length === 1 ? "price" : "prices"} waiting. Matching all of them gives up about ${money(dollars)} of margin a week.` : "No competitor prices are waiting for a decision.",
+      summary: open.length ? `${open.length} competitor ${open.length === 1 ? "price" : "prices"} waiting. Matching all of them gives up about ${money(dollars)} of margin a week.` : `No competitor prices on ${DEPT_WORD[user.dept_cd ?? ""] ?? "their department's"} items are waiting for a decision.`,
     };
   }
   const mine = await leppy<Report>(`${REPORT_SELECT} where r.org_id = $1 and r.str_nbr = $2 order by r.reported_at desc, r.id desc limit 20`, [user.org_id, user.str_nbr]);
@@ -382,8 +383,8 @@ export async function listPriceReports(user: User): Promise<Row> {
 export interface DecideInput { report_id?: number; decision: "match" | "hold"; note?: string }
 
 /**
- * Record a regional manager's decision on an open report in their region and
- * tell the store. The first decision wins: a second one changes nothing and
+ * Record a regional manager's decision on an open report for an item in
+ * their department, in their region, and tell the store. The first decision wins: a second one changes nothing and
  * hears who decided and when.
  */
 export async function decidePriceReport(user: User, input: DecideInput): Promise<Row> {
@@ -393,10 +394,11 @@ export async function decidePriceReport(user: User, input: DecideInput): Promise
     [report] = await leppy<Report>(`${REPORT_SELECT} where r.org_id = $1 and r.id = $2`, [user.org_id, input.report_id]);
     if (!report) return { ok: false, problem: `There is no price report ${input.report_id}. Call price_reports with no input to see what is open.` };
     if (report.rgn_cd !== user.rgn_cd) throw new NotAllowed("That price report is from a store outside this regional manager's region, so they cannot decide it.");
+    if (report.dept_cd !== user.dept_cd) throw new NotAllowed(`That price report is for ${itemName(report.itm_desc)}, a ${DEPT_WORD[report.dept_cd] ?? report.dept_cd} item. This person is the ${describeRole(user)}, so the ${DEPT_WORD[report.dept_cd] ?? "other"} regional manager decides it.`);
   } else {
     // "Match" with no number means the one open report, when there is exactly one.
-    const open = await leppy<Report>(`${REPORT_SELECT} where r.org_id = $1 and r.rgn_cd = $2 and r.status = 'open' order by r.reported_at, r.id limit 40`, [user.org_id, user.rgn_cd]);
-    if (!open.length) return { ok: false, problem: "No competitor prices are waiting for a decision in this region." };
+    const open = await leppy<Report>(`${REPORT_SELECT} where r.org_id = $1 and r.rgn_cd = $2 and r.dept_cd = $3 and r.status = 'open' order by r.reported_at, r.id limit 40`, [user.org_id, user.rgn_cd, user.dept_cd]);
+    if (!open.length) return { ok: false, problem: `No competitor prices on ${DEPT_WORD[user.dept_cd ?? ""] ?? "their department's"} items are waiting for a decision in this region.` };
     if (open.length > 1) return { ok: false, problem: "More than one competitor price is waiting. Ask which one they mean, then call again with its report_id.", choices: await Promise.all(open.map((r) => reportView(r, user))) };
     report = open[0]!;
   }

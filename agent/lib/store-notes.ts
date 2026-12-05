@@ -18,7 +18,7 @@ const DEPT_WORD: Record<string, string> = { PRD: "produce", DLI: "deli" };
 /** A person's job in two words, as stored on a note: 'produce manager', 'store manager'. */
 function jobOf(u: Pick<User, "role" | "dept_cd">): string {
   if (u.role === "store_manager") return "store manager";
-  if (u.role === "regional_manager") return "regional manager";
+  if (u.role === "regional_manager") return `${u.dept_cd ? `${DEPT_WORD[u.dept_cd]} ` : ""}regional manager`;
   return `${DEPT_WORD[u.dept_cd ?? ""] ?? "department"} manager`;
 }
 
@@ -161,8 +161,9 @@ export async function storeKnowHow(user: User, input: { store?: number; about?: 
   const strNbr = await readableStore(user, input.store);
   if (typeof strNbr !== "number") return strNbr;
   const word = input.about?.trim().toLowerCase() || null;
-  // A department manager reads their own department and the store-wide notes.
-  const dept = user.role === "dept_manager" ? user.dept_cd : null;
+  // A department manager, and a regional manager at one of their stores, read
+  // their own department's and the store-wide notes. A store manager reads all.
+  const dept = user.role === "store_manager" ? null : user.dept_cd;
   const notes = await leppy<Note>(
     `select ${NOTE_COLUMNS} ${NOTE_FROM}
      where n.org_id = $1 and n.str_nbr = $2 and n.retired_at is null

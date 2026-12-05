@@ -81,8 +81,8 @@ export type ItemMatch = { ok: true; item: Item } | Problem;
 
 /**
  * Find the one item a person means by a name or a number. Several candidates
- * means the person has to choose. A department manager's words are read
- * against their own department first.
+ * means the person has to choose. The words of someone with a department (a
+ * department manager, a regional manager) are read against it first.
  */
 export async function resolveItem(text: string, ownDept?: Dept | null): Promise<ItemMatch> {
   const rows = await legacy("select itm_nbr, itm_desc, dept_cd from legacy.itm_mstr where stat_cd = 'A' order by itm_nbr");
@@ -133,10 +133,12 @@ async function buildParams(user: User, scope: Scope, input: WatchInput): Promise
     if (input.percent === undefined) return problem("Ask by how many percent below last year sales have to be before they hear about it.");
     if (input.percent < 0 || input.percent > 100) return problem("The percent below last year has to be between 0 and 100.");
     let dept: Dept | "ALL";
-    if (user.role === "dept_manager") {
-      dept = user.dept_cd as Dept;
+    if (user.dept_cd) {
+      // A department manager and a regional manager each watch their own department.
+      dept = user.dept_cd;
       const asked = input.department === "produce" ? "PRD" : input.department === "deli" ? "DLI" : null;
-      if (asked && asked !== dept) throw new NotAllowed(`This person is a ${describeRole(user)}, so they can only watch ${deptWord(dept)} sales. Their store manager can watch the other department.`);
+      if (asked && asked !== dept)
+        throw new NotAllowed(`This person is a ${describeRole(user)}, so they can only watch ${deptWord(dept)} sales. ${user.role === "regional_manager" ? `The ${deptWord(asked)} regional manager` : "Their store manager"} can watch the other department.`);
     } else {
       dept = input.department === "produce" ? "PRD" : input.department === "deli" ? "DLI" : "ALL";
     }
@@ -144,10 +146,11 @@ async function buildParams(user: User, scope: Scope, input: WatchInput): Promise
   }
 
   if (!input.item?.trim()) return problem("Ask which item to watch.");
-  const found = await resolveItem(input.item, user.role === "dept_manager" ? (user.dept_cd as Dept) : null);
+  const found = await resolveItem(input.item, user.dept_cd);
   if (!found.ok) return found;
   const item = found.item;
-  if (user.role === "dept_manager" && item.dept_cd !== user.dept_cd)
+  // Only a store manager, who has no department of their own, watches both.
+  if (user.dept_cd && item.dept_cd !== user.dept_cd)
     throw new NotAllowed(`${item.name} is a ${deptWord(item.dept_cd)} item and this person is a ${describeRole(user)}. They can only watch items in their own department.`);
 
   if (input.kind === "sold_out_streak") {
@@ -233,7 +236,7 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
 
   if (kind === "dept_sales_below_last_year") {
     const dept = String(params.dept);
-    if (user.role === "dept_manager" && dept !== user.dept_cd) return { unavailable: `It watches ${deptWord(dept)} sales, which they cannot see in their current role.` };
+    if (user.dept_cd && dept !== user.dept_cd) return { unavailable: `It watches ${deptWord(dept)} sales, which they cannot see in their current role.` };
     const percent = Number(params.percent);
     const rows = await legacy(
       `select str_nbr, bus_dt, sum(sls_amt) as sales, sum(ly_sls_amt) as last_year from legacy.sls_dly_hdr
@@ -255,7 +258,7 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
 
   const item = await itemOf(Number(params.itm_nbr));
   if (!item) return { unavailable: `Item ${params.itm_nbr} is no longer in the item list.` };
-  if (user.role === "dept_manager" && item.dept_cd !== user.dept_cd) return { unavailable: `It watches ${item.name}, a ${deptWord(item.dept_cd)} item, which is outside their department in their current role.` };
+  if (user.dept_cd && item.dept_cd !== user.dept_cd) return { unavailable: `It watches ${item.name}, a ${deptWord(item.dept_cd)} item, which is outside their department in their current role.` };
 
   if (kind === "sold_out_streak") {
     const need = Number(params.days);

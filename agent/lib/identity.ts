@@ -16,8 +16,8 @@ export interface User {
   name: string | null;
   role: "dept_manager" | "store_manager" | "regional_manager";
   rgn_cd: string;
-  str_nbr: number | null;
-  dept_cd: "PRD" | "DLI" | null;
+  str_nbr: number | null; // null for a regional manager
+  dept_cd: "PRD" | "DLI" | null; // null for a store manager only
   is_gm: boolean;
   is_bot: boolean;
   last_seen_at: string | null;
@@ -61,7 +61,18 @@ export function requireRole(user: User, ...roles: User["role"][]): void {
 
 export function describeRole(u: Pick<User, "role" | "dept_cd" | "str_nbr" | "rgn_cd">): string {
   const dept = u.dept_cd === "PRD" ? "produce" : u.dept_cd === "DLI" ? "deli" : "";
-  if (u.role === "regional_manager") return `regional manager for region ${u.rgn_cd}`;
+  // A regional manager looks after one department across the region's stores.
+  if (u.role === "regional_manager") return `${dept ? `${dept} ` : ""}regional manager for region ${u.rgn_cd}`;
   if (u.role === "store_manager") return `store manager at store ${u.str_nbr}`;
   return `${dept} manager at store ${u.str_nbr}`;
+}
+
+/**
+ * The real people who hold the regional manager role for one department in a
+ * region: the only ones told about, or asked to decide, anything that belongs
+ * to that department. When nobody holds it the list is empty and the matter
+ * waits; the other department's regional manager never stands in.
+ */
+export async function regionalManagersFor(orgId: string, rgnCd: string, deptCd: string): Promise<{ id: string }[]> {
+  return leppy<{ id: string }>("select id from users where org_id = $1 and role = 'regional_manager' and rgn_cd = $2 and dept_cd = $3 and not is_bot order by id", [orgId, rgnCd, deptCd]);
 }

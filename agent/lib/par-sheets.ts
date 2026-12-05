@@ -123,7 +123,7 @@ export async function assessSheet(q: Query, user: User, reading: SheetReading): 
   }
   const dept = /deli|dli/i.test(r.department ?? "") ? "DLI" : null;
   if (!dept) out.problems.push(`The sheet's department reads "${r.department ?? "blank"}". Only deli par sheets can be recorded.`);
-  else if (user.role === "dept_manager" && user.dept_cd !== "DLI") out.problems.push(`This is a deli sheet, but this person is a ${describeRole(user)}. Only the deli manager or the store manager can record it.`);
+  else if (user.role !== "store_manager" && user.dept_cd !== "DLI") out.problems.push(`This is a deli sheet, but this person is a ${describeRole(user)}. Only the deli manager or the store manager can record it.`);
 
   // Week: a real Monday, not in the future, not long past.
   const week = r.week_of && /^\d{4}-\d{2}-\d{2}$/.test(r.week_of) && !Number.isNaN(Date.parse(r.week_of)) ? r.week_of : null;
