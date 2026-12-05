@@ -223,7 +223,7 @@ const DRAW: Record<string, (out: R, input: R) => ReactNode> = {
       <Table head={["Item", "From", "To", "State"]} body={[...rows(o, "open"), ...rows(o, "recent")].slice(0, 6).map((t) => [`${t.cases} ${t.item}`, t.given_by, t.wanted_by, t.status_words ?? t.status])} />
     </>
   ),
-  my_board: () => <p>You are on your board already.</p>,
+  my_board: (o) => <p>{o.link ? "A fresh link, good for 15 minutes and one use. It is in Leppy's reply." : "The link could not be made."}</p>,
 };
 
 /** A query's answer as a small table: the columns the 1999 system returned, a handful of rows. */

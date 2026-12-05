@@ -31,13 +31,17 @@ interface Props {
   onSettled: (changed: boolean) => Promise<R | null>;
 }
 
-/** The hook that ended the latest turn before the model ran, if one did (agent/hooks/). */
-function endedByHook(events: readonly unknown[]): string | null {
+/**
+ * True when the latest turn was stopped before Leppy replied. The board has no
+ * stop button, so that is one of the agent's own hooks settling the turn by
+ * code (agent/hooks/): the turn cap, or a game-master unlock.
+ */
+function stoppedByCode(events: readonly unknown[]): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i] as { type?: string; data?: { outcome?: string; cause?: { hook?: string } } };
-    if (e.type === "turn.settled") return e.data?.outcome === "cancelled" ? (e.data.cause?.hook ?? null) : null;
+    const e = events[i] as { type?: string; data?: { outcome?: string } };
+    if (e.type === "turn.settled") return e.data?.outcome === "cancelled";
   }
-  return null;
+  return false;
 }
 
 export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSettled }: Props) {
@@ -46,6 +50,7 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
   const [abouts, setAbouts] = useState<Record<number, string>>({});
   const [said, setSaid] = useState<string | null>(null);
   const sent = useRef(0);
+  const lastSent = useRef("");
   const end = useRef<HTMLDivElement>(null);
 
   const agent = useEveAgent({
@@ -53,12 +58,13 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
       const last = snapshot.messages.filter((m) => m.role === "assistant").at(-1);
       const turnId = last?.metadata?.turnId;
       const tools = snapshot.messages.filter((m) => m.role === "assistant" && (turnId === undefined || m.metadata?.turnId === turnId)).flatMap((m) => m.parts.filter((p): p is EveToolPart => p.type === "tool"));
-      const hook = endedByHook(snapshot.events);
-      void onSettled(hook !== null || tools.some((t) => CHANGES.has(toolName(t)))).then((board) => {
-        // Two things are settled by code before the model runs, so there is no reply to show: say what happened.
-        if (hook === "cap") setSaid(overCapSays);
-        else if (hook === "gm-unlock") setSaid(board?.me?.is_gm ? "Game master unlocked. Your board now has the game master's tools." : "That passphrase didn't work. Game-master commands stay locked.");
-        else setSaid(null);
+      const stopped = stoppedByCode(snapshot.events);
+      void onSettled(stopped || tools.some((t) => CHANGES.has(toolName(t)))).then((board) => {
+        // A turn settled by code has no reply to show, so the panel says what happened from the board's own facts.
+        if (!stopped) setSaid(null);
+        else if (board?.ask?.over_cap) setSaid(overCapSays);
+        else if (/\bgm\s*unlock\b/i.test(lastSent.current)) setSaid(board?.me?.is_gm ? "Game master unlocked. Your board now has the game master's tools." : "That passphrase didn't work. Game-master commands stay locked.");
+        else setSaid("Leppy stopped before answering. Try once more.");
       });
     },
   });
@@ -72,6 +78,7 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
     setSaid(null);
     if (about) setAbouts((a) => ({ ...a, [sent.current]: about }));
     sent.current += 1;
+    lastSent.current = text;
     // The record the person had open rides along for this turn only; it is not kept in the conversation.
     void agent.send(text, focus ? { clientContext: { on_their_board: focus } } : undefined).catch(() => {});
   }

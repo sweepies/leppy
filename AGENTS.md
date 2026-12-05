@@ -53,3 +53,10 @@ A setup may report `eve link` as a prerequisite; run it, then retry the continua
 ## Validate the change
 
 Run the validation the task requests. When it does not establish the behavior you changed, run the narrowest relevant check.
+
+## The board (apps/web) and vercel.ts
+
+The project is two Vercel services on one origin, composed in `vercel.ts` with `withEve`: the agent, and the Next.js board in `apps/web`. Eve does not publish an agent's custom channel routes by itself. **A route added in `agent/channels/` or by an extension needs its own line in `vercel.ts`**, ahead of the catch-all, or the board's 404 page answers it. The Keiki dispatch route is one of them.
+
+The board has no database code. It draws what `GET /board/data` returns (`agent/lib/board.ts`) and its buttons post to `POST /board/act` (`agent/channels/board.ts`), which runs the same tool a text would. To put something new on the board, return it from `agent/lib/board.ts` by calling the function or tool Leppy already answers with, then draw it in `apps/web/app/board/views.tsx`.
+

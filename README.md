@@ -60,6 +60,7 @@ Most of what Leppy does involves a second person.
 | Policies | Answers from the handbook with the section cited. A policy change is announced, acknowledged and followed by one check question. Head office sees what people are asking |
 | Voice notes | A manager with their hands full holds the microphone button and talks. Leppy acts on it as if it were typed |
 | Store know-how | A tip left by whoever had the job before you |
+| Your board | When an answer is wider than a text (four stores against four measures, a par table, a queue of decisions), Leppy texts a one-tap link to a page already scoped to that person, with buttons to decide and the same Leppy beside it |
 
 ## Where a person decides
 
@@ -78,6 +79,8 @@ iMessage ── Keiki ── Eve agent on Vercel ──┬── Leppy's own Pos
                                            ├── the chain's legacy Postgres (read-only)
                                            └── a vision model for photos
 Cloudflare Worker (every minute) ── /tick ── watches, reminders, escalations
+Browser ── your board (Next.js, same Vercel project) ──┬── /board/* on the agent: data and buttons, no model
+                                                       └── /eve/v1/* on the agent: Ask Leppy
 ```
 
 - **Agent**: `agent/` is an Eve agent. Each tool is one file in `agent/tools/`.
@@ -101,6 +104,23 @@ Cloudflare Worker (every minute) ── /tick ── watches, reminders, escalat
   for their job (`agent/tools/shown_to.ts`, `agent/instructions/`). The rest
   are found on demand through Eve's tool search, and long procedures are
   skills. A job swap clears the old conversation.
+- **Your board**: text stays the way in. There is still no app, no login and
+  no rollout: "board" gets a link that opens once, within 15 minutes, and
+  signs that phone's owner in for 12 hours (`agent/tools/my_board.ts`,
+  `agent/lib/board-auth.ts`). Opening the link does not use it up, because
+  iMessage fetches links to draw previews; the page it serves posts the token.
+  The cookie holds only a session id, and the person's job is read from the
+  database on every request, so a job swap by text re-scopes the board at
+  once. The page is a Next.js app in `apps/web`, composed with the agent by
+  Eve's `withEve` in `vercel.ts`. It holds no data and no database code:
+  `agent/channels/board.ts` serves the board from the same functions and
+  tools Leppy answers a text with (`agent/lib/board.ts`), each figure tagged
+  with where it came from, and a button runs the same tool a text would,
+  through Eve's `invokeTool`, as the signed-in person. Ask Leppy on the board
+  is `useEveAgent` against the agent's own Eve routes: the cookie
+  authenticates as the person's phone number (`agent/channels/eve.ts`), so
+  it is the same agent with the same checks in its own session, and the
+  record the person had open rides along as `clientContext`.
 - **Photos**: read by a separate vision model, with HEIC converted first. The
   person gets "Got your photo" within a few seconds while it reads.
 
@@ -123,7 +143,7 @@ Useful while working:
 
 | Command | What it does |
 |---|---|
-| `mise run check` | Typecheck |
+| `mise run check` | Typecheck the agent and the board |
 | `mise run tool -- <tool> '<json>' --as <phone>` | Run one tool as any person against the databases |
 | `mise run rehearse` | Run the demo's main paths end to end |
 | `mise run eval` | Run the Eve evals in `evals/` against the deployed agent: 20 cases covering claims, repeats, scope, free-form data questions, prompt injection and reply style |
@@ -133,6 +153,8 @@ Useful while working:
 | Path | Contents |
 |---|---|
 | `agent/` | The agent: instructions, tools, hooks, web routes, shared code in `lib/` |
+| `apps/web/` | Your board: the Next.js app, drawn from the agent's `/board/data` |
+| `vercel.ts` | The two services on one origin, and every agent route listed ahead of the board |
 | `db/` | Schemas and seed data for both databases |
 | `evals/` | Eve evals |
 | `policies/` | FreshyMart's handbook |
