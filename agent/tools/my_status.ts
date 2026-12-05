@@ -29,7 +29,7 @@ export default defineTool({
       checkWatches(user),
       justJoined ? wasteAlertFor(user) : null,
       justJoined ? welcomeFor(user) : null,
-      justJoined ? get_briefing.execute({}, ctx) : null,
+      justJoined ? get_briefing.execute({ format: "text" }, ctx) : null,
       openItemsFor(user),
     ]);
     const inRegion = [...stores.values()].filter((s) => s.rgn_cd === user.rgn_cd);

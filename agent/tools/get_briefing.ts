@@ -1,4 +1,5 @@
 import { defineTool } from "eve/tools";
+import { FORMAT_FIELD, answerWithCards, briefingCards, sentAsCards } from "../lib/cards";
 import { z } from "zod";
 import { legacy, leppy } from "../lib/db";
 import { hhmm, legacyCatalog, pctVs, plainProblems, prettyItem, sandwichWaste, scopeOf, storyDay } from "../lib/legacy-data";
@@ -122,10 +123,10 @@ async function sandwichGoal(user: User, store: number, directives: Awaited<Retur
 export default defineTool({
   description:
     "The person's morning briefing as data, for their role. Produce manager: yesterday's produce sales against last year, today's deliveries with the biggest lines, tomorrow's deliveries. Deli manager: yesterday's deli sales against last year, today's catering orders, the weekly sandwich-waste goal and where they stand, and the item driving it with its par in force (par_changed is there when the store has already changed that par: the waste figures are from before the change, so do not suggest lowering it again). Store manager: both departments in brief. Regional manager: their own department's sales yesterday at each store in the region against last year, and that department's region total (a produce regional manager gets produce only, a deli regional manager deli only). Always includes open goals and directives addressed to them. Call it when someone says good morning, or asks for their briefing, what's on today, or how yesterday went. Turn it into two or three short sentences in one text: sales against last year first, then what is arriving or due today, then any goal or instruction and where they stand on it.",
-  inputSchema: z.object({}),
-  async execute(_input, ctx) {
+  inputSchema: z.object({ format: z.enum(["cards", "text"]).default("cards").describe(FORMAT_FIELD) }),
+  async execute({ format }, ctx) {
     const { user } = await requireUser(ctx);
-    return plainProblems(async () => {
+    const briefing = await plainProblems(async () => {
       const scope = await scopeOf(user);
       const today = storyDay();
       const head = { ok: true, for: describeRole(user), today: today.date, sales_are_for: storyDay(-1).date };
@@ -185,5 +186,8 @@ export default defineTool({
         missing,
       };
     });
+    return answerWithCards(ctx, format, briefing as object, briefingCards);
   },
+  // Cards are the whole answer: no text follows them.
+  endsTurn: sentAsCards,
 });

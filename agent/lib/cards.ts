@@ -1,4 +1,5 @@
 import type { TurnCtx } from "./identity";
+import { acknowledge } from "./liveness";
 
 // A briefing as a swipeable stack of cards, through Keiki's Cards capability.
 //
@@ -102,6 +103,49 @@ export function briefingCards(b: any): Card[] {
   }
   return cards.slice(0, 6);
 }
+/** The cards for one store's par advice: the total, then one card per item worth a look. */
+export function parAdviceCards(r: any): Card[] {
+  if (!r?.items || !r.store) return [];
+  const worth = r.items.filter((i: any) => i.change !== 0 || i.par_changed).sort((x: any, y: any) => y.thrown_out_dollars_per_month - x.thrown_out_dollars_per_month);
+  const cards: Card[] = [
+    {
+      kicker: "Deli pars",
+      title: name(r.store.name),
+      stat: money(r.total_thrown_out_dollars_per_month),
+      statLabel: "thrown out a month",
+      body: worth.length ? `${worth.length} ${worth.length === 1 ? "par is" : "pars are"} worth a look. Swipe for each.` : "Every par matches what sells.",
+      source: FROM_LEGACY,
+    },
+  ];
+  for (const i of worth.slice(0, 5)) {
+    const made = `Made ${i.avg_made}, sold ${i.avg_sold}, thrown out ${i.avg_thrown_out} a day.`;
+    if (i.par_changed) cards.push({ kicker: "Changed today", title: name(i.item), stat: `${i.par_before_change} to ${i.par}`, statLabel: "the figures are from before the change", body: made, source: FROM_LEPPY });
+    else if (i.change < 0) cards.push({ kicker: "Make fewer", title: name(i.item), stat: `${i.par} to ${i.suggested_par}`, statLabel: i.saves_dollars_per_month ? `saves ${money(i.saves_dollars_per_month)} a month` : "matches what sells", body: made, source: FROM_LEGACY });
+    else cards.push({ kicker: "Make more", title: name(i.item), stat: `${i.par} to ${i.suggested_par}`, statLabel: `sold out ${i.days_sold_out} of ${i.days} days`, body: made, source: FROM_LEGACY });
+  }
+  return cards;
+}
+
+/** The cards for a par review across stores: the total, then one list card per store. */
+export function parReviewCards(r: any): Card[] {
+  const lines: any[] = r?.pars_worth_changing ?? [];
+  if (!lines.length || !lines[0].store) return [];
+  const total = lines.reduce((sum, l) => sum + (l.dollars_per_month ?? 0), 0);
+  const stores = [...new Set(lines.map((l) => l.store as string))];
+  const cards: Card[] = [{ kicker: "Deli pars", title: "Worth changing", stat: money(total), statLabel: "thrown out a month", body: `${lines.length} pars across ${stores.length} stores. Swipe for each store.`, source: FROM_LEGACY }];
+  for (const store of stores.slice(0, 5)) {
+    const mine = lines.filter((l) => l.store === store).slice(0, 4);
+    const untouched = mine.filter((l) => /^no/.test(l.store_has_changed_it ?? "")).length;
+    cards.push({
+      kicker: "Par to suggested",
+      title: store,
+      rows: mine.map((l) => `${name(l.item).replace(/ Sandwich$/, "")}|${l.par_now} to ${l.suggested_par}|${l.dollars_per_month ? `${money(l.dollars_per_month)} a month` : ""}`).join("\n"),
+      body: untouched === mine.length ? "The store has not changed any of these." : `The store has changed ${mine.length - untouched} of these.`,
+      source: FROM_LEGACY,
+    });
+  }
+  return cards;
+}
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** `sent_as_text` means Keiki could not draw the cards and has already texted the same content instead. */
@@ -144,3 +188,29 @@ export async function sendCards(ctx: TurnCtx, cards: Card[]): Promise<CardsResul
     return { delivered: false, problem: "Keiki could not be reached" };
   }
 }
+
+/**
+ * Answer with cards where the answer suits them: sends `cards` in the current
+ * turn and marks the tool's result as sent. A tool that uses this sets
+ * `endsTurn: sentAsCards`, so nothing is texted after the cards. When cards
+ * cannot go out (too few, not on iMessage), the result is returned untouched
+ * and the model answers in text as usual.
+ */
+export async function answerWithCards<T extends object>(ctx: TurnCtx, format: "cards" | "text", result: T, build: (result: T) => Card[]): Promise<T & { sent_as_cards?: true }> {
+  if (format !== "cards" || (result as { ok?: boolean }).ok === false) return result;
+  let cards: Card[] = [];
+  try {
+    cards = build(result);
+  } catch (error) {
+    console.error("cards could not be built:", error);
+  }
+  if (cards.length < 4) return result;
+  void acknowledge(ctx, "cards", "Putting your cards together.");
+  const sent = await sendCards(ctx, cards);
+  // Either the cards went out, or Keiki texted the same content in their place.
+  return sent.delivered || sent.sent_as_text ? { ...result, sent_as_cards: true } : result;
+}
+
+export const sentAsCards = (output: unknown) => (output as { sent_as_cards?: boolean } | null)?.sent_as_cards === true;
+
+export const FORMAT_FIELD = 'How to answer. "cards" (the default) sends the answer as a swipeable stack of cards when it suits them; if the result then has `sent_as_cards: true` the person already has the whole answer and the turn ends. Use "text" only when the person asked for text, or when you need the figures to answer a narrower question in a sentence.';

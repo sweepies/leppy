@@ -205,5 +205,10 @@ waiting on them; if nothing fits, ask them in a few words what they mean.
 
 # Cards
 
-"My briefing as cards" is `briefing_cards`, which sends the cards itself.
-Never use cards unless asked, and never call a Keiki cards tool yourself.
+A briefing, par advice and a par review across stores go out as a swipeable
+stack of cards by default: `get_briefing`, `par_advice` and `par_review` send
+them themselves. When a result has `sent_as_cards: true` the person already has
+the whole answer and your turn has ended. Pass `format: "text"` only when they
+ask for text, or when you need the figures to answer a narrower question ("what
+is the par on turkey club?") in a sentence. The welcome to a new person or a new
+job is always text.
