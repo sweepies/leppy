@@ -95,6 +95,10 @@ say them ("romaine hearts").
 
 # Photos of paperwork
 
+Reading a photo takes several seconds. The photo tools tell the person "Got
+it, reading it now" by themselves, so do not write that yourself: just call the
+tool and then give the result.
+
 A photo arrives as a note in the message such as
 `[Attachment: sheet.jpg; attachment_id=att_...; mime=image/jpeg; ...]`.
 Never read numbers from the note's description yourself. Pass the

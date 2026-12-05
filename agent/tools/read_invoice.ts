@@ -1,4 +1,5 @@
 import { defineTool } from "eve/tools";
+import { acknowledge } from "../lib/liveness";
 import { z } from "zod";
 import { leppyTx } from "../lib/db";
 import { NotAllowed, requireUser } from "../lib/identity";
@@ -14,7 +15,7 @@ export default defineTool({
     try {
       const image = await loadImage(ctx, input);
       if (!image.ok) return image;
-      const read = await readPaperwork(user, "invoice", image, invoiceSchema, invoicePrompt());
+      const read = await readPaperwork(user, "invoice", image, invoiceSchema, invoicePrompt(), () => acknowledge(ctx, "invoice", "Got the invoice. Reading it now, give me a few seconds."));
       if (!read.ok) return read;
       if (read.fresh) await keepReading(user, "invoice", image, read.reading);
       if (read.reading.document !== "invoice")

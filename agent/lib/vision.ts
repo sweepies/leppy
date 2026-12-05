@@ -121,6 +121,8 @@ export async function readPaperwork<S extends z.ZodType>(
   image: LoadedImage,
   schema: S,
   prompt: string,
+  /** Runs just before the slow model call, and not at all when the photo was read before. */
+  beforeReading?: () => Promise<void>,
 ): Promise<{ ok: true; reading: z.infer<S>; fresh: boolean } | Fail> {
   const [prior] = await leppy<{ reading: unknown }>(
     "select reading from paperwork_reads where org_id = $1 and kind = $2 and image_sha = $3 order by created_at desc limit 1",
@@ -128,6 +130,7 @@ export async function readPaperwork<S extends z.ZodType>(
   );
   const kept = prior && schema.safeParse(prior.reading);
   if (kept?.success) return { ok: true, reading: kept.data, fresh: false };
+  await beforeReading?.();
   try {
     const { output } = await generateText({
       model: VISION_MODEL,
