@@ -7,6 +7,8 @@ import { requireUser } from "../lib/identity";
 const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 export default defineTool({
+  // Rarely needed, so it stays out of the tool list: see agent/tools/shown_to.ts.
+  deferred: true,
   description:
     "Save a SQL query that worked in query_legacy as a reusable tool, so the same question is answered next time with run_saved_query instead of new SQL. Replace the values that change (store, item, dates) with $1, $2, ... and list their names in order. Name a store parameter str_nbr and a region parameter rgn_cd: those are always held to the stores the person running it may see. A parameter named today is filled with today's date (YYYYMMDD) automatically. Saving the same query again changes nothing and says so; saving different SQL under an existing name replaces it and says so.",
   inputSchema: z.object({

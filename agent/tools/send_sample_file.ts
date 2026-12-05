@@ -14,7 +14,7 @@ const SLUGS = {
 
 export default defineTool({
   description:
-    "Send one of the bundled sample files to the person as a real attachment in the conversation: a deli par sheet photo, the same sheet shot sideways, the Earthy Boys invoice, or a filled claim form. Call it when someone asks for a sample or example of one of these, or has nothing to send. Returns `sent: true` when the file went out; then just tell them to save it and text it back. Returns `sent: false` with a `link` when it could not be sent: put that link on its own line in your reply instead.",
+    "Send one of the bundled sample files to the person as a real attachment in the conversation: a deli par sheet photo, the same sheet shot sideways, the Earthy Boys invoice, or a filled claim form. Call it when someone asks for a sample or example of one of these, or has nothing to send. (Only when they want to see every sample there is: find `sample_files` with eve__search.) Returns `sent: true` when the file went out; then just tell them to save it and text it back. Returns `sent: false` with a `link` when it could not be sent: put that link on its own line in your reply instead.",
   inputSchema: z.object({
     which: z.enum(["par_sheet", "par_sheet_sideways", "invoice", "claim_form"]).describe("Which sample to send."),
   }),
