@@ -1,0 +1,233 @@
+-- leppy's own database (PostgreSQL), separate from any customer system.
+--
+-- Columns such as str_nbr, dept_cd, vnd_id, itm_nbr and po_nbr hold keys from
+-- the customer's legacy database. They are plain values with no foreign key,
+-- because that data lives in another database.
+
+-- One row per customer company.
+create table orgs (
+  id          bigint generated always as identity primary key,
+  name        text not null,
+  ap_email    text,                            -- where approved credits go
+  created_at  timestamptz not null default now()
+);
+
+-- The deck of roles handed out to people who join with the passphrase.
+-- seq is the order they are dealt in.
+create table slots (
+  id       bigint generated always as identity primary key,
+  org_id   bigint not null references orgs,
+  seq      int not null,
+  role     text not null check (role in ('dept_manager', 'store_manager', 'regional_manager')),
+  rgn_cd   text not null,
+  str_nbr  int,                                -- null for regional
+  dept_cd  text,                               -- null above department
+  unique (org_id, seq)
+);
+
+create table users (
+  id         bigint generated always as identity primary key,
+  org_id     bigint not null references orgs,
+  phone      text not null unique,             -- the iMessage identity
+  name       text,                             -- null until they say
+  role       text not null check (role in ('dept_manager', 'store_manager', 'regional_manager')),
+  rgn_cd     text not null,
+  str_nbr    int,
+  dept_cd    text,
+  slot_id    bigint references slots,
+  is_gm      boolean not null default false,   -- may run game-master commands
+  is_bot     boolean not null default false,   -- seeded, never messaged
+  timezone   text not null default 'America/Vancouver',
+  joined_at  timestamptz not null default now()
+);
+
+-- Anything sent down the chain: a task, a goal for a period, or a policy change.
+-- Null audience columns mean "all" at that level. created_by is null when it
+-- came from head office.
+create table directives (
+  id                bigint generated always as identity primary key,
+  org_id            bigint not null references orgs,
+  kind              text not null check (kind in ('task', 'goal', 'policy')),
+  body              text not null,
+  created_by        bigint references users,
+  audience_rgn_cd   text,
+  audience_str_nbr  int,
+  audience_dept_cd  text,
+  starts_on         date not null default current_date,
+  due_on            date,
+  cancelled_at      timestamptz,
+  created_at        timestamptz not null default now()
+);
+
+-- A row exists once someone has responded. People join and swap roles during
+-- the demo, so "who hasn't done it" is everyone in the audience right now
+-- without a 'done' row.
+create table directive_acks (
+  directive_id  bigint not null references directives on delete cascade,
+  user_id       bigint not null references users,
+  status        text not null check (status in ('seen', 'done')),
+  note          text,
+  updated_at    timestamptz not null default now(),
+  primary key (directive_id, user_id)
+);
+
+create table invoices (
+  id            bigint generated always as identity primary key,
+  org_id        bigint not null references orgs,
+  str_nbr       int not null,
+  vnd_id        int,
+  po_nbr        int,
+  invoice_nbr   text not null,
+  invoice_date  date,
+  total_amt     numeric(11,2),
+  image_ref     text,                          -- where the photo is stored
+  submitted_by  bigint not null references users,
+  created_at    timestamptz not null default now()
+);
+
+create table invoice_lines (
+  invoice_id    bigint not null references invoices on delete cascade,
+  ln_nbr        int not null,
+  itm_nbr       int,                           -- null if unmatched
+  raw_desc      text not null,                 -- as printed on the invoice
+  billed_qty    numeric(7) not null,
+  received_qty  numeric(7),                    -- null until the manager says
+  cs_cst_amt    numeric(9,2),
+  primary key (invoice_id, ln_nbr)
+);
+
+-- A request goes to the regional manager first. Approval emails the filled
+-- form to AP.
+create table credits (
+  id             bigint generated always as identity primary key,
+  org_id         bigint not null references orgs,
+  rgn_cd         text not null,
+  str_nbr        int not null,
+  dept_cd        text not null,
+  vnd_id         int not null,
+  itm_nbr        int not null,
+  invoice_id     bigint references invoices,
+  po_nbr         int,
+  reason         text not null check (reason in ('quality', 'shortage', 'damaged', 'wrong_item')),
+  qty            numeric(7) not null,          -- cases
+  amount         numeric(9,2) not null,
+  description    text,
+  photo_refs     jsonb not null default '[]',
+  form_ref       text,                         -- the filled credit form
+  status         text not null default 'pending_rm'
+                   check (status in ('pending_rm', 'sent', 'denied', 'credited')),
+  submitted_by   bigint not null references users,
+  submitted_at   timestamptz not null default now(),
+  decided_by     bigint references users,
+  decided_at     timestamptz,
+  denial_reason  text,
+  sent_to_ap_at  timestamptz,
+  credited_at    timestamptz
+);
+
+-- End-of-day production sheets, read from a photo: how many of each item the
+-- team was meant to make (par) and how many they made.
+create table production_logs (
+  id            bigint generated always as identity primary key,
+  org_id        bigint not null references orgs,
+  str_nbr       int not null,
+  dept_cd       text not null,
+  prod_date     date not null,
+  itm_nbr       int not null,
+  par_qty       int not null,
+  made_qty      int not null,
+  image_ref     text,
+  submitted_by  bigint references users,
+  created_at    timestamptz not null default now(),
+  unique (org_id, str_nbr, prod_date, itm_nbr)
+);
+
+-- Queries leppy has worked out against the legacy schema and can reuse.
+create table saved_queries (
+  org_id       bigint not null references orgs,
+  name         text not null,                  -- e.g. 'dept_sales_vs_last_year'
+  description  text not null,
+  sql          text not null,
+  params       jsonb not null default '[]',    -- ordered parameter names
+  created_by   bigint references users,
+  created_at   timestamptz not null default now(),
+  last_run_at  timestamptz,
+  run_count    int not null default 0,
+  primary key (org_id, name)
+);
+
+create table reminders (
+  id          bigint generated always as identity primary key,
+  user_id     bigint not null references users,
+  due_at      timestamptz not null,
+  body        text not null,
+  source      text,                            -- e.g. 'po:900412', 'credit:7'
+  sent_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create index users_slot       on users (slot_id) where not is_bot;
+create index credits_status   on credits (org_id, rgn_cd, status);
+create index credits_pattern  on credits (org_id, vnd_id, itm_nbr, submitted_at);
+create index production_item  on production_logs (org_id, str_nbr, itm_nbr, prod_date);
+create index reminders_due    on reminders (due_at) where sent_at is null;
+
+-- ---------------------------------------------------------------------------
+-- claim_slot: deal a role to a phone number.
+--
+-- Call it after the passphrase has been checked in code. A new phone gets the
+-- emptiest slot, earliest in the deck. A phone that already has a role is
+-- swapped to a different kind of role. p_role and p_dept_cd ask for a specific
+-- one ("make me a regional manager").
+--
+-- The lock makes simultaneous joins take turns, so two people texting in the
+-- same second do not get the same empty slot.
+-- ---------------------------------------------------------------------------
+
+create function claim_slot(
+  p_org_id   bigint,
+  p_phone    text,
+  p_role     text default null,
+  p_dept_cd  text default null
+) returns users
+language plpgsql as $$
+declare
+  u users;
+  s slots;
+begin
+  perform pg_advisory_xact_lock(hashtext('leppy.claim_slot'));
+
+  select * into u from users where phone = p_phone;
+
+  select sl.* into s
+  from slots sl
+  left join users x on x.slot_id = sl.id and not x.is_bot and x.phone <> p_phone
+  where sl.org_id = p_org_id
+    and (p_role is null or sl.role = p_role)
+    and (p_dept_cd is null or sl.dept_cd = p_dept_cd)
+    and (
+      u.id is null or p_role is not null
+      or (sl.role, coalesce(sl.dept_cd, '')) <> (u.role, coalesce(u.dept_cd, ''))
+    )
+  group by sl.id
+  order by count(x.id), sl.seq
+  limit 1;
+
+  if s.id is null then
+    raise exception 'no slot matches role % dept %', p_role, p_dept_cd;
+  end if;
+
+  if u.id is null then
+    insert into users (org_id, phone, role, rgn_cd, str_nbr, dept_cd, slot_id)
+    values (p_org_id, p_phone, s.role, s.rgn_cd, s.str_nbr, s.dept_cd, s.id)
+    returning * into u;
+  else
+    update users
+    set role = s.role, rgn_cd = s.rgn_cd, str_nbr = s.str_nbr, dept_cd = s.dept_cd, slot_id = s.id
+    where id = u.id
+    returning * into u;
+  end if;
+
+  return u;
+end;
+$$;

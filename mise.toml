@@ -1,0 +1,30 @@
+min_version = "2026.10.4"
+
+[tools]
+node = "24.22.1"
+pnpm = "12.26.0"
+"npm:vercel" = "68.6.0"
+age = "1.4.0"
+
+# Secrets come from fnox.toml (age-encrypted). A task gets the keys it lists.
+[secrets.fnox]
+
+[tasks.deploy]
+description = "Deploy to Vercel production"
+secrets = ["VERCEL_TOKEN"]
+run = "pnpm exec eve deploy --non-interactive --yes"
+
+[tasks."db:setup"]
+description = "Create the legacy database and read-only role, then load both databases from db/*.sql"
+secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+run = "node scripts/db.mjs setup"
+
+[tasks."db:reset-leppy"]
+description = "Drop and reload Leppy's own database (users, credits, directives). Run before each rehearsal"
+secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+run = "node scripts/db.mjs reset-leppy"
+
+[tasks."db:reset-legacy"]
+description = "Drop and reload the FreshyMart legacy database. Run on demo morning so dates are relative to today"
+secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+run = "node scripts/db.mjs reset-legacy"
