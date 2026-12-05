@@ -44,5 +44,24 @@ export async function sendNotice(phone: string, text: string): Promise<{ ok: boo
   }
 }
 
-/** Marks a message as coming from Leppy's own server. The instructions tell the model what to do with it. */
+/** Marks a message as coming from Leppy's own server. agent/hooks/notice.ts delivers the rest of it. */
 export const NOTICE_PREFIX = "LEPPY-NOTICE:";
+
+/** The text of the messages a turn opened with. */
+function turnText(turn: { input: readonly { kind: string; text?: string }[] } | null | undefined): string {
+  return (turn?.input ?? []).map((p) => (p.kind === "text" ? (p.text ?? "") : "")).join("\n");
+}
+
+/**
+ * The words to pass on if this turn was started by a notice from Leppy's
+ * server and by nothing else, otherwise null.
+ */
+export function noticeBody(turn: Parameters<typeof turnText>[0]): string | null {
+  const text = turnText(turn).trim();
+  if (!text.startsWith(NOTICE_PREFIX)) return null;
+  return text.slice(NOTICE_PREFIX.length).trim() || null;
+}
+
+export function isNoticeTurn(turn: Parameters<typeof turnText>[0]): boolean {
+  return noticeBody(turn) !== null;
+}
