@@ -423,6 +423,35 @@ export async function directiveStatus(user: User, input: { directive_id?: number
 // ---------------------------------------------------------------------------
 
 /**
+ * A task that follows from a decision and is sent by code on the decider's
+ * behalf: for example a price change the stores must put on the shelf. It
+ * goes to one department's managers and the store managers in the decider's
+ * region, and is tracked like any other instruction, so "who has done it?"
+ * works. The same words from the same person are never sent twice.
+ */
+export async function relayTask(sender: User, input: { dept_cd: "PRD" | "DLI"; body: string }): Promise<{ directive_id: number; people: number; texted: number; repeat: boolean }> {
+  const outcome = await leppyTx<{ d: Directive; repeat: boolean }>(async (q) => {
+    await q("select pg_advisory_xact_lock(hashtext('leppy.relay'), $1::int)", [Number(sender.id)]);
+    const [same] = await q<Directive>(
+      `select ${DIRECTIVE_COLUMNS} from directives d
+       where d.org_id = $1 and d.created_by = $2 and d.cancelled_at is null and lower(d.body) = lower($3)
+       order by d.created_at desc limit 1`,
+      [sender.org_id, sender.id, input.body],
+    );
+    if (same) return { d: same, repeat: true };
+    const [d] = await q<Directive>(
+      `insert into directives as d (org_id, kind, body, created_by, audience_rgn_cd, audience_dept_cd, audience_store_managers, starts_on)
+       values ($1, 'task', $2, $3, $4, $5, true, $6) returning ${DIRECTIVE_COLUMNS}`,
+      [sender.org_id, input.body, sender.id, sender.rgn_cd, input.dept_cd, storyToday().date],
+    );
+    return { d: d!, repeat: false };
+  });
+  if (outcome.repeat) return { directive_id: Number(outcome.d.id), people: 0, texted: 0, repeat: true };
+  const reach = await announce(outcome.d, "your regional manager");
+  return { directive_id: Number(outcome.d.id), people: reach.audience, texted: reach.texted, repeat: false };
+}
+
+/**
  * One urgent task from head office to every produce manager and store manager
  * in all regions. The same recall again within ten minutes returns the first.
  */

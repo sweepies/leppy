@@ -27,8 +27,9 @@ insert into _str values
 -- and can work with each other: with five people there is already a produce
 -- manager, a deli manager and their regional manager at Kitsilano, plus a
 -- second store. A big room fills all three regions. Within a region the first
--- store's two managers come first, then the regional manager, then the other
--- stores, then the store managers. After 36 people the deck starts again and
+-- store's two department managers come first, then the regional manager, then
+-- that store's manager, so the fourth person completes all three levels at
+-- one store. The other stores follow, each as produce, deli, store manager. After 36 people the deck starts again and
 -- roles are shared.
 --
 -- Kitsilano produce is the first slot dealt.
@@ -46,7 +47,7 @@ from orgs o, (
   select rgn_ord * 1000 + 13, 'regional_manager', rgn_cd, null, null
   from _str where pos = 1
   union all
-  select rgn_ord * 1000 + 500 + pos, 'store_manager', rgn_cd, str_nbr, null
+  select rgn_ord * 1000 + pos * 10 + 4, 'store_manager', rgn_cd, str_nbr, null
   from _str
 ) d
 where o.name = 'FreshyMart';

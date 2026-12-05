@@ -1,5 +1,6 @@
 import { allStores, itemName, money, regionNames, span } from "./claims";
 import { leppy, legacy, leppyTx, type Row } from "./db";
+import { relayTask } from "./directives";
 import { NotAllowed, requireRole, type User } from "./identity";
 import { storyDay } from "./legacy-data";
 import { notifyUser } from "./notify";
@@ -17,7 +18,7 @@ const REPEAT_HOURS = 24;
 const SALES_DAYS = 28;
 
 const DEPT_WORD: Record<string, string> = { PRD: "produce", DLI: "deli" };
-const PRICING_NOTE = "Leppy does not change shelf prices: the price file is read-only. The decision is recorded and the price change goes to the pricing team to key in.";
+const MATCH_NOTE = "The price change has gone to the stores as a task: their managers change the shelf tags and reply done. Say how many people it went to. Head office pricing updates the price file; Leppy does not write to it.";
 const HOLD_NOTE = "Recorded. Nothing changes on the shelf.";
 
 const round = (n: number, places = 0) => Math.round(n * 10 ** places) / 10 ** places;
@@ -427,6 +428,18 @@ export async function decidePriceReport(user: User, input: DecideInput): Promise
   for (const id of new Set([r.reported_by, r.updated_by].filter((x): x is string => !!x))) {
     if ((await notifyUser(id, { kind: "price_decided", ref: `price:${r.id}`, body })).recorded) told++;
   }
+  // A match is work for the stores: every store in the region changes its
+  // shelf tags. The item's department managers and the store managers get it
+  // as a task, and "who has changed the price?" then has an answer.
+  let priceChange: { people: number; texted: number } | undefined;
+  if (status === "matched") {
+    const dept = r.dept_cd === "DLI" ? "DLI" : "PRD";
+    const task = await relayTask(user, {
+      dept_cd: dept,
+      body: `Price change: ${what} goes to ${price(r.their_price, r.uom_cd)} from tomorrow morning, matching ${r.competitor}. Change the shelf tags and the scale or till price before opening.`,
+    });
+    priceChange = { people: task.people, texted: task.texted };
+  }
   return {
     ok: true,
     decided: true,
@@ -434,6 +447,9 @@ export async function decidePriceReport(user: User, input: DecideInput): Promise
     ...view,
     store_told: told > 0,
     sent_to_store: body,
-    pricing: status === "matched" ? PRICING_NOTE : HOLD_NOTE,
+    price_change_task: priceChange
+      ? { sent_to: `the ${r.dept_cd === "DLI" ? "deli" : "produce"} managers and store managers in the region`, people: priceChange.people, how_to_follow_up: "Ask who has changed the price: directive_status with latest true." }
+      : undefined,
+    pricing: status === "matched" ? MATCH_NOTE : HOLD_NOTE,
   };
 }

@@ -5,7 +5,7 @@ import { knowHowForWelcome } from "./store-notes";
 export const TRY_THIS: Record<string, string> = {
   PRD: "Try this: your Earthy Boys truck just unloaded only 12 of the 15 cases of romaine, and 2 of those are slimy. Tell me about it the way you would on the floor.",
   DLI: "Try this: ask me where your sandwich waste is coming from, then ask what to make tomorrow.",
-  store_manager: "Try this: ask me how each department is doing, or what your managers have reported this morning.",
+  store_manager: "Try this: ask me what your departments have reported this morning and what is on your list. Price changes, recalls and requests from other stores come to you as well as to your department managers.",
   regional_manager: "Try this: claims from your stores are about to arrive. Ask me what's waiting, look for what they have in common, then tell your produce managers what to do about it.",
 };
 
