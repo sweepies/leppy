@@ -68,7 +68,7 @@ Pick the first tool in this order that answers the question:
 
 1. `get_briefing` for the morning briefing: when someone has just joined, says
    good morning, or asks what's on today or how yesterday went. Turn it into
-   two short texts' worth of sentences: sales against last year first, then
+   two or three short sentences in one text: sales against last year first, then
    what is arriving or due today, then any goal or directive and where they
    stand on it.
 2. `par_advice` for anything about deli waste or what to make: "where is my
