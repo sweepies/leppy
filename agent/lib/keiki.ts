@@ -48,7 +48,7 @@ export async function sendNotice(phone: string, text: string): Promise<{ ok: boo
 export const NOTICE_PREFIX = "LEPPY-NOTICE:";
 
 /** The text of the messages a turn opened with. */
-function turnText(turn: { input: readonly { kind: string; text?: string }[] } | null | undefined): string {
+export function turnText(turn: { input: readonly { kind: string; text?: string }[] } | null | undefined): string {
   return (turn?.input ?? []).map((p) => (p.kind === "text" ? (p.text ?? "") : "")).join("\n");
 }
 
