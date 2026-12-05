@@ -48,7 +48,10 @@ export default defineTool({
   inputSchema: z.object({}),
   async execute(_input, ctx) {
     const { user } = await requireUser(ctx);
-    const abilities = ABILITIES.filter((a) => a.for(user)).slice(0, 9);
+    // Keiki takes ten cards at most: the opening card, seven for the job, and
+    // the two that close every stack (voice notes, and trying another job).
+    const mine = ABILITIES.filter((a) => a.for(user));
+    const abilities = [...mine.slice(0, -2).slice(0, 7), ...mine.slice(-2)];
     const cards: Card[] = [
       { kicker: "Leppy", title: `For a ${describeRole(user).replace(/ at store \d+| for region \w+/, "")}`, body: "Swipe through. Every card has something you can text me right now.", source: "one text thread, no app" },
       ...abilities.map((a) => ({ kicker: a.area, title: a.does, body: a.try.startsWith("(") ? a.try.slice(1, -1) : `Text me: "${a.try}"`, source: "try it" })),
