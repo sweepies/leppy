@@ -9,7 +9,8 @@ import { isNoticeTurn } from "../../../lib/keiki";
 // sends two. Only the tools named here reach the model; none of them sends a
 // plain text message. Add a Keiki tool here only if it cannot be used to say
 // what the final answer says.
-const ALLOWED = ["send_file", "react_to_message"];
+// `render_cards` (Keiki's Cards capability) sends a swipeable stack of images, not a text.
+const ALLOWED = ["send_file", "react_to_message", "render_cards"];
 
 export default defineDynamic((ctx) => {
   // A notice from Leppy's server is delivered by agent/hooks/notice.ts.
@@ -24,7 +25,7 @@ export default defineDynamic((ctx) => {
     url,
     headers: { authorization: `Bearer ${token}` },
     instanceKey: `${agentId}:${turnId}`,
-    description: "Send the person a file, or react to one of their messages with an emoji. Never needed to answer in text.",
+    description: "Send the person a file, a swipeable stack of cards, or react to one of their messages with an emoji. Never needed to answer in text.",
     tools: { allow: ALLOWED },
   });
 });
