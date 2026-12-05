@@ -529,3 +529,105 @@ begin
   return u;
 end;
 $$;
+
+-- reminders
+-- Reminders: additions to the existing `reminders` table.
+--
+-- A reminder is a timer ("in 10 minutes") or is tied to a delivery or a
+-- catering pickup in the customer's data. `body` (already there) is the
+-- finished text the clock sends, `source` (already there) names the event
+-- ('po:900412', 'catering:77012') and is null for a timer, and `sent_at`
+-- (already there) is set when the clock claims the row.
+
+alter table reminders add column if not exists cancelled_at   timestamptz;
+-- 'timer', 'delivery_today', 'delivery_tomorrow' or 'catering_pickup'.
+alter table reminders add column if not exists kind           text not null default 'timer';
+-- What the person asked to be reminded of, and the same words lower-cased
+-- with punctuation removed, which is how a repeat is recognised.
+alter table reminders add column if not exists what           text;
+alter table reminders add column if not exists what_key       text;
+-- Event reminders: how long before the event, in story minutes, the event in
+-- words ("the 10:00 Earthy Boys Produce delivery") and its date in the story.
+alter table reminders add column if not exists minutes_before integer;
+alter table reminders add column if not exists event_label    text;
+alter table reminders add column if not exists event_date     date;
+
+-- What one person has waiting.
+create index if not exists reminders_pending on reminders (user_id) where sent_at is null and cancelled_at is null;
+-- One waiting reminder per person for the same event and lead time.
+create unique index if not exists reminders_one_per_event on reminders (user_id, source, minutes_before) where sent_at is null and cancelled_at is null and source is not null;
+
+-- policies
+-- The handbook itself lives in policies/*.md and is bundled into the agent.
+-- These tables hold what happens around it.
+
+-- Every handbook lookup, so head office can see what the floor is asking and
+-- where the handbook is silent or unclear. A row says which seat asked (role,
+-- department, store, region) and never who: no phone, name or user id.
+create table if not exists policy_questions (
+  id           bigint generated always as identity primary key,
+  org_id       bigint not null references orgs,
+  role         text not null,
+  dept_cd      text,
+  str_nbr      integer,
+  rgn_cd       text,
+  keywords     text not null,                  -- the question's key words, as the model extracted them
+  policy_slug  text,                           -- the best section found, or null when nothing matched
+  section      text,                           -- e.g. '2.5'
+  covered      boolean not null,               -- false when nothing matched, or the section found did not answer it
+  asked_at     timestamptz not null default now()
+);
+create index if not exists policy_questions_recent on policy_questions (org_id, asked_at);
+
+-- A change to a policy, announced by a regional manager to their own
+-- department's stores (rgn_cd set) or by head office to every region (rgn_cd
+-- null). Who it applies to is worked out when asked, never stored.
+create table if not exists policy_changes (
+  id              bigint generated always as identity primary key,
+  org_id          bigint not null references orgs,
+  created_by      bigint references users on delete set null,
+  from_head_office boolean not null default false,
+  rgn_cd          text,
+  dept_cds        text[] not null,             -- departments whose managers it applies to; store managers always get it
+  policy_slug     text not null,
+  section         text,                        -- e.g. '2.5', or null for the policy as a whole
+  body            text not null,               -- the change, as the people it applies to read it
+  check_question  text,                        -- one question asked a few minutes after a person acknowledges
+  check_answer    text,                        -- the correct answer in a few words
+  created_at      timestamptz not null default now(),
+  check ((check_question is null) = (check_answer is null))
+);
+create index if not exists policy_changes_recent on policy_changes (org_id, created_at);
+
+-- One row per person per change, created when they reply "got it". The check
+-- question is asked once and answered once; the person's own words are kept
+-- beside the judgement of whether they matched.
+create table if not exists policy_acks (
+  change_id          bigint not null references policy_changes on delete cascade,
+  user_id            bigint not null references users on delete cascade,
+  acked_at           timestamptz not null default now(),
+  check_asked_at     timestamptz,
+  check_shown_at     timestamptz,              -- when the correct answer was given to the model to compare
+  check_reply        text,
+  check_matches      boolean,
+  check_answered_at  timestamptz,
+  primary key (change_id, user_id)
+);
+create index if not exists policy_acks_to_ask on policy_acks (acked_at) where check_asked_at is null;
+
+-- voice
+-- Voice notes. One row per distinct clip Leppy has transcribed, so the same
+-- clip sent again is answered from here without a second model call.
+-- paperwork_reads cannot hold these: its `kind` allows only par sheets and
+-- invoices, and its `reading` is the structured data read from a photo.
+create table if not exists voice_transcripts (
+  org_id      bigint not null references orgs,
+  audio_sha   text not null,                  -- sha-256 of the clip exactly as it was sent
+  transcript  text not null,
+  seconds     int,                            -- how long the clip plays, when the file says
+  audio_ref   text,                           -- the Keiki attachment id it first came from
+  model       text not null,
+  heard_from  bigint not null references users on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (org_id, audio_sha)
+);

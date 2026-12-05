@@ -626,14 +626,18 @@ export async function checkWatches(user: User): Promise<{ id: number; label: str
     const today = storyToday().date;
     const rows = await leppy<WatchRow>("select * from watches where owner_id = $1 and active order by created_at", [user.id]);
     if (!rows.length) return [];
-    const out: { id: number; label: string; watches_for: string; state: string }[] = [];
-    for (const w of rows) {
-      // Skip the figures entirely for a watch already reported today.
-      if (w.last_triggered_at && vancouverDay(w.last_triggered_at) >= today) continue;
-      const state = await evaluate(user, w.kind, w.params);
-      if (state.triggering && (await stampTold(w.id))) out.push({ id: Number(w.id), label: w.label, watches_for: await describe(w.kind, w.params), state: state.now });
-      else await leppy("update watches set last_checked_at = now() where id = $1", [w.id]);
-    }
+    // Each watch is its own set of queries, so they are checked together.
+    const checked = await Promise.all(
+      rows.map(async (w) => {
+        // Skip the figures entirely for a watch already reported today.
+        if (w.last_triggered_at && vancouverDay(w.last_triggered_at) >= today) return null;
+        const state = await evaluate(user, w.kind, w.params);
+        if (state.triggering && (await stampTold(w.id))) return { id: Number(w.id), label: w.label, watches_for: await describe(w.kind, w.params), state: state.now };
+        await leppy("update watches set last_checked_at = now() where id = $1", [w.id]);
+        return null;
+      }),
+    );
+    const out = checked.filter((c) => c !== null);
     return out;
   } catch (e) {
     console.error("checkWatches failed:", e);

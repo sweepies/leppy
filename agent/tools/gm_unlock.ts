@@ -13,7 +13,7 @@ function matches(guess: string, secret: string): boolean {
 
 export default defineTool({
   description:
-    "Unlock game-master commands for the person texting. Call it only when the person gives a game master passphrase, for example 'gm unlock <words>' or 'game master: <words>'. Pass the words exactly as they wrote them. It checks the passphrase itself and returns unlocked true or false. On false, say only that it did not work; never guess, hint, or repeat the passphrase back.",
+    "Unlock game-master commands for the person texting. Call it only when the person gives a game master passphrase in words such as 'game master: <words>' (a message that says 'gm unlock <words>' is checked by code before you see it). Pass the words exactly as they wrote them. It checks the passphrase itself and returns unlocked true or false. On false, say only that it did not work; never guess, hint, or repeat the passphrase back.",
   inputSchema: z.object({
     passphrase: z.string().min(1).max(200).describe("The passphrase exactly as the person typed it."),
   }),

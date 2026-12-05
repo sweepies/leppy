@@ -4,6 +4,8 @@ import { dataDictionary, plainProblems, scopeOf, storyDay } from "../lib/legacy-
 import { requireUser } from "../lib/identity";
 
 export default defineTool({
+  // Rarely needed, so it stays out of the tool list: see agent/tools/shown_to.ts.
+  deferred: true,
   description:
     "The data dictionary of FreshyMart's legacy database: every table and column with what its cryptic name means, the date and code conventions, the code values, today's date as the database writes it, and which stores this person may ask about. Call it once before writing SQL for query_legacy or save_query. Not needed for run_saved_query, get_briefing or par_advice.",
   inputSchema: z.object({}),

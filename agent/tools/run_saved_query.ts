@@ -6,7 +6,7 @@ import { requireUser } from "../lib/identity";
 
 export default defineTool({
   description:
-    "Run one of Leppy's saved queries against FreshyMart's legacy data, or list them. Call with no name to list what exists (name, description, parameters); do that before writing new SQL. Call with a name and parameter values to run it. Leave out str_nbr for a department or store manager (it is their store), and leave out rgn_cd and today: they are filled in. A regional manager must give str_nbr for a store query. Returns column names and rows (arrays in column order), at most 200.",
+    "Run one of Leppy's saved queries against FreshyMart's legacy data, or list them. Use it for a question about store data that get_briefing and the other tools do not answer. The starter set covers yesterday's department sales against last year and budget, today's deliveries and catering, spoilage of an item by store across a region (romaine by default), deli sold and thrown out, and the lines of a purchase order. Call with no name to list what exists (name, description, parameters). If nothing saved answers the question, load the `sql` skill. Call with a name and parameter values to run it. Leave out str_nbr for a department or store manager (it is their store), and leave out rgn_cd and today: they are filled in. A regional manager must give str_nbr for a store query. Returns column names and rows (arrays in column order), at most 200.",
   inputSchema: z.object({
     name: z.string().optional().describe("The saved query's name. Leave out to list the saved queries."),
     params: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).default({}).describe("Parameter values by name, e.g. {\"str_nbr\": 12, \"itm_nbr\": 40001001}. Dates are YYYYMMDD numbers."),
