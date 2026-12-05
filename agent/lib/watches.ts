@@ -417,9 +417,11 @@ export async function createWatch(user: User, input: WatchInput) {
     if (same) return { existing: same };
     if (active.length >= MAX_ACTIVE) return { full: active };
     const [row] = await q<WatchRow>(
-      `insert into watches (org_id, owner_id, kind, params, label, last_checked_at, last_triggered_at)
-       values ($1, $2, $3, $4::jsonb, $5, now(), case when $6 then now() end) returning *`,
-      [user.org_id, user.id, input.kind, JSON.stringify(params), label, state.triggering],
+      // A new watch has told nobody anything yet, even if it is already
+      // tripping: the clock (agent/schedules/watch-clock.ts) sends the first text.
+      `insert into watches (org_id, owner_id, kind, params, label, last_checked_at)
+       values ($1, $2, $3, $4::jsonb, $5, now()) returning *`,
+      [user.org_id, user.id, input.kind, JSON.stringify(params), label],
     );
     return { created: row! };
   });

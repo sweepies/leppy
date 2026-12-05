@@ -267,3 +267,28 @@ order by h.po_nbr, d.ln_nbr$q$,
 where o.name = 'FreshyMart'
 on conflict (org_id, name) do update
   set description = excluded.description, sql = excluded.sql, params = excluded.params;
+
+-- ---------------------------------------------------------------------------
+-- Starter store tips, so no store begins with nothing.
+-- ---------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
+
+insert into store_notes (org_id, str_nbr, dept_cd, topic, note, added_role)
+select o.id, v.str_nbr, v.dept_cd, v.topic, v.note, 'manager'
+from orgs o,
+  (values
+    (12, 'PRD', 'cooler',    'Keep romaine off the top shelf of cooler 2, it freezes up there overnight.'),
+    (14, 'PRD', 'receiving', 'The Earthy Boys driver only uses the alley dock before 10, after that he has to unload at the front.'),
+    (16, 'DLI', 'customers', 'The seniors'' home across the street orders sandwich platters most Thursdays, so check the order book first thing.'),
+    (19, 'PRD', 'equipment', 'The misting line on the wet rack clogs about every two weeks; flush it or the lettuce end dries out.'),
+    (18, 'DLI', 'equipment', 'Slicer 2 runs thick: set it one notch thinner than the chart says or the sandwich meat comes up short.'),
+    (27, 'PRD', 'customers', 'Avocados sell twice as fast on weekends here because of the taco places on the Drive, so order up for Friday.'),
+    (31, 'PRD', 'receiving', 'The back dock floods when it rains hard, so stack produce pallets on the raised side by the compactor.'),
+    (34, 'DLI', 'cooler',    'The grab-and-go case runs warm on the left end, so put sushi on the right and wraps on the left.'),
+    (41, 'PRD', 'vendor',    'Fraser Valley Growers often ships bananas a day early before a long weekend, so leave room in the banana room.'),
+    (43, 'DLI', 'customers', 'The lunch rush here starts at 11:15 when the office tower breaks, so sandwiches need to be out by 11.'),
+    (46, 'PRD', 'receiving', 'Mall security locks the freight elevator until 7, so nothing can be received before then whatever the truck says.'),
+    (48, 'DLI', 'equipment', 'The rice cooker on the left trips its breaker if the warmer is on the same outlet; use the outlet by the sink.')
+  ) as v (str_nbr, dept_cd, topic, note)
+where o.name = 'FreshyMart'
+on conflict (org_id, str_nbr, note_key) where retired_at is null do nothing;
