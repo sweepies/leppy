@@ -8,7 +8,7 @@
 create table orgs (
   id          bigint generated always as identity primary key,
   name        text not null,
-  ap_email    text,                            -- where approved credits go
+  ap_email    text,                            -- where approved claims go
   created_at  timestamptz not null default now()
 );
 
@@ -96,24 +96,20 @@ create table invoice_lines (
   primary key (invoice_id, ln_nbr)
 );
 
--- A request goes to the regional manager first. Approval emails the filled
--- form to AP.
-create table credits (
+-- A claim is one credit request on one invoice, as on the paper claim form.
+-- It goes to the regional manager first; approval emails the filled form to AP.
+create table claims (
   id             bigint generated always as identity primary key,
   org_id         bigint not null references orgs,
   rgn_cd         text not null,
   str_nbr        int not null,
   dept_cd        text not null,
   vnd_id         int not null,
-  itm_nbr        int not null,
+  invoice_nbr    text,                         -- as written on the form
   invoice_id     bigint references invoices,
   po_nbr         int,
-  reason         text not null check (reason in ('quality', 'shortage', 'damaged', 'wrong_item')),
-  qty            numeric(7) not null,          -- cases
-  amount         numeric(9,2) not null,
-  description    text,
   photo_refs     jsonb not null default '[]',
-  form_ref       text,                         -- the filled credit form
+  form_ref       text,                         -- the filled claim form
   status         text not null default 'pending_rm'
                    check (status in ('pending_rm', 'sent', 'denied', 'credited')),
   submitted_by   bigint not null references users,
@@ -123,6 +119,20 @@ create table credits (
   denial_reason  text,
   sent_to_ap_at  timestamptz,
   credited_at    timestamptz
+);
+
+-- Up to 13 lines fit on the form. Reason codes are the form's own:
+--   PQ poor quality, DA damage, SS short shipped.
+create table claim_lines (
+  claim_id   bigint not null references claims on delete cascade,
+  ln_nbr     int not null check (ln_nbr between 1 and 13),
+  reason_cd  text not null check (reason_cd in ('PQ', 'DA', 'SS')),
+  itm_nbr    int not null,
+  itm_desc   text not null,
+  qty        numeric(7) not null,              -- cases
+  price      numeric(9,2) not null,            -- per case
+  note       text,
+  primary key (claim_id, ln_nbr)
 );
 
 -- End-of-day production sheets, read from a photo: how many of each item the
@@ -161,14 +171,15 @@ create table reminders (
   user_id     bigint not null references users,
   due_at      timestamptz not null,
   body        text not null,
-  source      text,                            -- e.g. 'po:900412', 'credit:7'
+  source      text,                            -- e.g. 'po:900412', 'claim:7'
   sent_at     timestamptz,
   created_at  timestamptz not null default now()
 );
 
 create index users_slot       on users (slot_id) where not is_bot;
-create index credits_status   on credits (org_id, rgn_cd, status);
-create index credits_pattern  on credits (org_id, vnd_id, itm_nbr, submitted_at);
+create index claims_status    on claims (org_id, rgn_cd, status);
+create index claims_vendor    on claims (org_id, vnd_id, submitted_at);
+create index claim_lines_item on claim_lines (itm_nbr, reason_cd);
 create index production_item  on production_logs (org_id, str_nbr, itm_nbr, prod_date);
 create index reminders_due    on reminders (due_at) where sent_at is null;
 

@@ -5,7 +5,7 @@
 --
 -- Real people are not seeded. They join by passphrase and claim_slot() deals
 -- them a role. The only seeded users are three bots, so that each region
--- already has a store that has been filing credits.
+-- already has a store that has been filing claims.
 
 insert into orgs (name, ap_email) values ('FreshyMart', 'ap@freshymart.example');
 
@@ -76,26 +76,36 @@ cross join generate_series((select d from _today) - 28, (select d from _today) -
 where o.name = 'FreshyMart';
 
 -- ---------------------------------------------------------------------------
--- Credits already in each region, both from the bot store:
---   a romaine quality credit, approved and sent four days ago. The first real
---   romaine request in the region makes it two stores in a week.
---   a damaged strawberry credit waiting for approval, so a new regional
+-- Claims already in each region, both from the bot store:
+--   a romaine poor-quality claim, approved and sent four days ago. The first
+--   real romaine claim in the region makes it two stores in a week.
+--   a damaged strawberry claim waiting for approval, so a new regional
 --   manager has something to decide the moment they join.
 -- ---------------------------------------------------------------------------
 
-insert into credits
-  (org_id, rgn_cd, str_nbr, dept_cd, vnd_id, itm_nbr, po_nbr, reason, qty, amount, description,
-   status, submitted_by, submitted_at, decided_at, sent_to_ap_at)
-select u.org_id, u.rgn_cd, u.str_nbr, 'PRD', 400100, v.itm_nbr, 900300 + u.str_nbr, v.reason, v.qty, v.amount,
-       v.description, v.status, u.id, now() - v.age,
-       case when v.status = 'sent' then now() - v.age + interval '3 hours' end,
-       case when v.status = 'sent' then now() - v.age + interval '3 hours' end
-from users u
-cross join (values
-  (40001001, 'quality', 3, 84.00, 'Brown and slimy at the core on arrival', 'sent',       interval '4 days'),
-  (40001005, 'damaged', 1, 22.00, 'One case crushed in transit',            'pending_rm', interval '2 hours')
-) as v (itm_nbr, reason, qty, amount, description, status, age)
-where u.is_bot;
+with seeded as (
+  insert into claims
+    (org_id, rgn_cd, str_nbr, dept_cd, vnd_id, invoice_nbr, po_nbr,
+     status, submitted_by, submitted_at, decided_at, sent_to_ap_at)
+  select u.org_id, u.rgn_cd, u.str_nbr, 'PRD', 400100, v.invoice_nbr || u.str_nbr, 900300 + u.str_nbr,
+         v.status, u.id, now() - v.age,
+         case when v.status = 'sent' then now() - v.age + interval '3 hours' end,
+         case when v.status = 'sent' then now() - v.age + interval '3 hours' end
+  from users u
+  cross join (values
+    ('883', 'sent',       interval '4 days'),
+    ('884', 'pending_rm', interval '2 hours')
+  ) as v (invoice_nbr, status, age)
+  where u.is_bot
+  returning id, status
+)
+insert into claim_lines (claim_id, ln_nbr, reason_cd, itm_nbr, itm_desc, qty, price, note)
+select s.id, 1, l.reason_cd, l.itm_nbr, l.itm_desc, l.qty, l.price, l.note
+from seeded s
+join (values
+  ('sent',       'PQ', 40001001, 'ROMAINE HRTS 3CT', 3, 28.00, 'Brown and slimy at the core on arrival'),
+  ('pending_rm', 'DA', 40001005, 'STRAWBERRY 1LB',   1, 22.00, 'One case crushed in transit')
+) as l (status, reason_cd, itm_nbr, itm_desc, qty, price, note) using (status);
 
 -- ---------------------------------------------------------------------------
 -- One standing goal from head office, so every deli briefing has something

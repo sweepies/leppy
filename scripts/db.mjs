@@ -30,7 +30,7 @@ async function resetLeppy() {
     await c.query('drop schema public cascade; create schema public;')
     await c.query(sql('leppy_schema'))
     await c.query(sql('leppy_seed'))
-    const { rows } = await c.query('select (select count(*) from slots) slots, (select count(*) from users) users, (select count(*) from credits) credits')
+    const { rows } = await c.query('select (select count(*) from slots) slots, (select count(*) from users) users, (select count(*) from claims) claims, (select count(*) from claim_lines) claim_lines')
     console.log('leppy database reset:', rows[0])
   })
 }
