@@ -41,5 +41,6 @@ const css = readFileSync(root + "apps/web/app/globals.css", "utf8").replace("min
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body>${body}${ask}</body></html>`
   .replaceAll('src="/leppy-avatar.jpg"', `src="data:image/jpeg;base64,${b64("apps/web/public/leppy-avatar.jpg")}"`)
   .replaceAll('src="/brand/logo.png"', `src="data:image/png;base64,${b64("assets/freshymart-logo.png")}"`);
-writeFileSync(outPath!, html);
+const withSamples = html.replace(/src="\/samples\/([^"]+)"/g, (_m, slug) => { const map: Record<string, string> = { "par-sheet-photo.jpg": "assets/photos/par-sheet-photo-1.jpg", "par-sheet-photo-sideways.jpg": "assets/photos/par-sheet-photo-2-sideways.jpg", "earthy-boys-invoice.png": "assets/photos/earthy-boys-invoice.png" }; return map[slug] ? `src="${root}${map[slug]}"` : `src=""`; });
+writeFileSync(outPath!, withSamples);
 console.error("wrote", outPath, html.length);

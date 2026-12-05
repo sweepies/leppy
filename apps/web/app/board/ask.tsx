@@ -143,7 +143,6 @@ export function AskPanel({ me, open, chips, messages, abouts, busy, blocked, loo
         <img src="/leppy-avatar.jpg" alt="" width={34} height={34} />
         <div>
           <h2>Ask Leppy</h2>
-          <span className="small">Same Leppy as your texts, as the {me.role}.</span>
         </div>
         <button type="button" className="btn small" onClick={onClose}>
           Close
@@ -152,7 +151,6 @@ export function AskPanel({ me, open, chips, messages, abouts, busy, blocked, loo
       <div className="talk" aria-live="polite">
         {messages.length === 0 ? (
           <>
-            <p className="hello">Ask about anything on your board, or tap a figure. Try:</p>
             <div className="chips">
               {chips.map((c) => (
                 <button key={c} type="button" className="chip" disabled={blocked} onClick={() => onSend(c)}>

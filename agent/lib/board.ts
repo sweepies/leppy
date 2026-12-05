@@ -24,7 +24,7 @@
 import { allStores, claimView, loadClaims, personLabel, regionNames, span, type Store } from "./claims";
 import { TURN_CAP, OVER_CAP, jobOf, type Job } from "./caller";
 import { legacy, leppy, storyToday, type Row } from "./db";
-import { directiveStatus, myDirectives } from "./directives";
+import { directiveStatus } from "./directives";
 import { describeRole, NotAllowed, type User } from "./identity";
 import { describeInvoice, findInvoice } from "./invoices";
 import { checkSelect, currentPars, deliDays, prettyItem, resolveParams, runScoped, savedQuery, scopeOf, storyDay } from "./legacy-data";
@@ -32,7 +32,6 @@ import { openItemsFor } from "./open-items";
 import { parRequests, parReview } from "./pars";
 import { pendingPolicyCheck, policyStatus } from "./policies";
 import { listPriceReports } from "./price-scout";
-import { listReminders } from "./reminders";
 import { sampleFiles } from "./sample-files";
 import { regionStock } from "./stock";
 import { coverWords, myTransfers, positions, resolveItem } from "./transfers";
@@ -201,11 +200,9 @@ async function saved(user: User, name: string, params: Record<string, string | n
 
 async function produceManager(user: User): Promise<Row> {
   const store = Number(user.str_nbr);
-  const [briefing, claims, reminders, prices, invoice] = await Promise.all([
+  const [briefing, claims, invoice] = await Promise.all([
     block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
     claimsBlock(user),
-    block("The reminders", async () => ({ source: "leppy" satisfies Source, ...(await listReminders(user)) })),
-    block("The competitor prices", async () => ({ source: "leppy" satisfies Source, ...(await listPriceReports(user)) })),
     // The latest invoice read from a photo at this store, with what was counted off the truck.
     block("The invoice", async () => {
       const found = await findInvoice(user, {});
@@ -229,7 +226,7 @@ async function produceManager(user: User): Promise<Row> {
     );
     return { source: "legacy" satisfies Source, items: found.filter((x) => x !== null) };
   });
-  return { briefing: unread(briefing) ? briefing : { source: "legacy" satisfies Source, ...briefing }, invoice, claims, stock, reminders, prices };
+  return { briefing: unread(briefing) ? briefing : { source: "legacy" satisfies Source, ...briefing }, invoice, claims, stock };
 }
 
 async function deliBlocks(user: User, store: number): Promise<Row> {
@@ -257,26 +254,19 @@ async function deliBlocks(user: User, store: number): Promise<Row> {
 
 async function deliManager(user: User): Promise<Row> {
   const store = Number(user.str_nbr);
-  const [briefing, deli, claims, reminders] = await Promise.all([
-    block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
-    deliBlocks(user, store),
-    claimsBlock(user),
-    block("The reminders", async () => ({ source: "leppy" satisfies Source, ...(await listReminders(user)) })),
-  ]);
-  return { briefing: unread(briefing) ? briefing : { source: "legacy" satisfies Source, ...briefing }, ...deli, claims, reminders };
+  const [briefing, deli, claims] = await Promise.all([block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)), deliBlocks(user, store), claimsBlock(user)]);
+  return { briefing: unread(briefing) ? briefing : { source: "legacy" satisfies Source, ...briefing }, ...deli, claims };
 }
 
 async function storeManager(user: User): Promise<Row> {
   const store = Number(user.str_nbr);
-  const [briefing, deli, claims, policy, transfers, instructions] = await Promise.all([
+  const [briefing, deli, claims, transfers] = await Promise.all([
     block("The briefing", () => asPerson(get_briefing, { format: "text" }, user)),
     deliBlocks(user, store),
     claimsBlock(user),
-    block("The policy changes", async () => ({ source: "leppy" satisfies Source, ...(await policyStatus(user, {})) })),
     block("The transfers", async () => ({ source: "leppy" satisfies Source, ...(await myTransfers(user, {})) })),
-    block("The instructions", async () => ({ source: "leppy" satisfies Source, ...(await myDirectives(user)) })),
   ]);
-  return { briefing: unread(briefing) ? briefing : { source: "legacy" satisfies Source, ...briefing }, ...deli, claims, policy, transfers, instructions };
+  return { briefing: unread(briefing) ? briefing : { source: "legacy" satisfies Source, ...briefing }, ...deli, claims, transfers };
 }
 
 /** Pending claims grouped where two or more stores claimed the same item, biggest first; the rest stand alone. */

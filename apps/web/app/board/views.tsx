@@ -130,6 +130,7 @@ const STATE: Record<string, { words: string; tone?: "ok" | "warn" | "bad" }> = {
 };
 
 function ClaimsCard({ claims, heading = "Your claims", wide }: { claims: unknown; heading?: string; wide?: boolean }) {
+  if (unread(claims) || rows(claims, "claims").length === 0) return null;
   return (
     <Card title={heading} source="leppy" wide={wide} ask={{ question: "Where do my claims stand?", focus: { kind: "claims" }, about: "claims" }}>
       <Block data={claims}>
@@ -138,16 +139,9 @@ function ClaimsCard({ claims, heading = "Your claims", wide }: { claims: unknown
             <Empty>No claims yet. Tell Leppy about a short or bad delivery and it files one against the right invoice.</Empty>
           ) : (
             <>
-              <div className="stats" style={{ marginBottom: 14 }}>
-                {rows(d, "by_state")
-                  .filter((s) => s.count > 0)
-                  .map((s) => (
-                    <Figure key={s.state} label={cap(s.state)} value={money(s.dollars, true)} against={`${s.count} ${s.count === 1 ? "claim" : "claims"}`} />
-                  ))}
-              </div>
               <ul className="list ruled">
                 {rows(d, "claims")
-                  .slice(0, 8)
+                  .slice(0, 4)
                   .map((c) => (
                     <li key={c.claim_id}>
                       <div className="main">
@@ -218,7 +212,7 @@ function DeliveryList({ orders }: { orders: R[] }) {
   );
 }
 
-function ParTable({ pars, storeName }: { pars: unknown; storeName?: string }) {
+function ParTable({ pars, storeName, sheet }: { pars: unknown; storeName?: string; sheet?: string }) {
   return (
     <Card title="Par table" sub="What the deli makes against what it sells, over the last 28 days." wide sources={["par_sheet", "legacy", "leppy"]} ask={{ question: "What should my pars be?", focus: { kind: "par_table", store: storeName }, about: "the par table" }}>
       <Block data={pars}>
@@ -258,7 +252,7 @@ function ParTable({ pars, storeName }: { pars: unknown; storeName?: string }) {
                       <tr key={l.itm_nbr}>
                         <td>
                           <strong>{cap(l.item)}</strong>
-                          <div className="small">{l.par_changed ?? l.why}</div>
+                          {l.par_changed ? <div className="small">{l.par_changed}</div> : null}
                           <MadeSold made={Number(l.avg_made)} sold={Number(l.avg_sold)} scale={scale} />
                         </td>
                         <td className="r" data-label="Made · par sheet photo">
@@ -301,9 +295,11 @@ function ParTable({ pars, storeName }: { pars: unknown; storeName?: string }) {
                   <i className="sold" />
                   sold a day
                 </span>
-                <span>
-                  {day(d.days?.from)} to {day(d.days?.to)}
-                </span>
+                {sheet ? (
+                  <a href={sheet} target="_blank" rel="noreferrer" style={{ marginLeft: "auto" }}>
+                    This week&rsquo;s par sheet
+                  </a>
+                ) : null}
               </div>
             </>
           );
@@ -321,18 +317,14 @@ function WasteCard({ waste, sandwich }: { waste: unknown; sandwich?: R | null })
       <Block data={waste}>
         {(d) =>
           !d.has_sheets ? (
-            <Empty>No production sheets for the last week yet. Text Leppy a photo of the par sheet at close.</Empty>
+            <Empty>No par sheets this week.</Empty>
           ) : (
             <>
               <div className="stats">
-                <Figure label="Dollars thrown out" value={money(d.total)} against="in the 7 days to yesterday" />
+                <Figure label="Dollars" value={money(d.total)} />
                 {pct != null ? <Figure label="Sandwiches thrown out" value={`${num(pct, 1)}%`} against={target != null ? `of what was made; the goal is under ${target}%${Number(pct) >= Number(target) ? " ▲" : ""}` : "of what was made"} down={target != null && Number(pct) >= Number(target)} /> : null}
               </div>
               <Spark points={d.days} label={`Dollars thrown out each day: ${(d.days as R[]).map((p) => `${day(p.date)} ${money(p.dollars)}`).join(", ")}`} />
-              <div className="legend">
-                <span>{day(d.days[0]?.date)}</span>
-                <span style={{ marginLeft: "auto" }}>{day(d.days[d.days.length - 1]?.date)}</span>
-              </div>
             </>
           )
         }
@@ -342,6 +334,7 @@ function WasteCard({ waste, sandwich }: { waste: unknown; sandwich?: R | null })
 }
 
 function AuditCard({ audit }: { audit: unknown }) {
+  if (unread(audit) || (rows(audit, "items").every((l) => !l.material) && rows(audit, "stores_with_a_gap").length === 0)) return null;
   return (
     <Card title="Unaccounted for" sub="Made, but neither sold nor logged as thrown out." sources={["par_sheet", "legacy"]} ask={{ question: "Is anything going missing?", focus: { kind: "waste_audit" }, about: "unaccounted product" }}>
       <Block data={audit}>
@@ -390,6 +383,7 @@ function AuditCard({ audit }: { audit: unknown }) {
 }
 
 function ParRequestsCard({ requests, regional }: { requests: unknown; regional?: boolean }) {
+  if (unread(requests) || rows(requests, "requests").length === 0) return null;
   return (
     <Card title={regional ? "Par changes you asked for" : "Par change requests"} source="leppy">
       <Block data={requests}>
@@ -425,61 +419,8 @@ function ParRequestsCard({ requests, regional }: { requests: unknown; regional?:
   );
 }
 
-function RemindersCard({ reminders }: { reminders: unknown }) {
-  return (
-    <Card title="Reminders waiting" source="leppy">
-      <Block data={reminders}>
-        {(d) =>
-          rows(d, "waiting").length === 0 ? (
-            <Empty>No reminders are waiting. Text Leppy &ldquo;remind me before the truck gets here&rdquo;.</Empty>
-          ) : (
-            <ul className="list ruled">
-              {rows(d, "waiting").map((r, i) => (
-                <li key={r.id ?? i}>
-                  <div className="main">{r.what ?? r.about ?? r.reminder ?? r.body}</div>
-                  <div className="right small">{r.when ?? r.arrives ?? r.due ?? ""}</div>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Block>
-    </Card>
-  );
-}
-
-function PricesCard({ prices }: { prices: unknown }) {
-  return (
-    <Card title="Competitor prices you reported" source="leppy">
-      <Block data={prices}>
-        {(d) =>
-          rows(d, "reports").length === 0 ? (
-            <Empty>None yet. Spot a price at a competitor and text it to Leppy; your regional manager decides whether to match.</Empty>
-          ) : (
-            <ul className="list ruled">
-              {rows(d, "reports").map((p) => (
-                <li key={p.report_id}>
-                  <div className="main">
-                    <strong>{cap(p.item)}</strong> at {p.competitor}
-                    <div className="small">
-                      theirs {money(p.their_price, true)}, ours {money(p.our_price, true)} · reported {p.reported}
-                      {p.decision_note ? ` · "${p.decision_note}"` : ""}
-                    </div>
-                  </div>
-                  <div className="right">
-                    <Pill tone={/matching/.test(p.status) ? "ok" : /waiting/.test(p.status) ? "warn" : undefined}>{cap(p.status)}</Pill>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Block>
-    </Card>
-  );
-}
-
 function TransfersCard({ transfers }: { transfers: unknown }) {
+  if (unread(transfers) || rows(transfers, "open").length + rows(transfers, "recent").length === 0) return null;
   return (
     <Card title="Stock between stores" sub="What is coming in and going out." source="leppy" ask={{ question: "What transfers are open for my store?", focus: { kind: "transfers" }, about: "transfers" }}>
       <Block data={transfers}>
@@ -531,27 +472,18 @@ async function share(file: R) {
   window.location.href = file.url;
 }
 
-/** The files the /samples page offers, for someone with no paperwork to hand: photograph nothing, just send one to Leppy. */
+/** The sample paperwork to text to Leppy: one block, the same files the /samples page serves. */
 export function Samples() {
   const { samples } = useBoard();
   if (!samples.length) return null;
   return (
-    <Section title="Sample paperwork">
+    <Section title="Samples" id="samples">
       <div className="samples">
         {samples.map((f) => (
           <article className="card sample" key={f.slug}>
-            {String(f.type).startsWith("image/") ? (
-              <a href={f.url} target="_blank" rel="noreferrer">
-                <img src={f.url} alt={f.title} loading="lazy" />
-              </a>
-            ) : (
-              <a className="doc" href={f.url}>
-                XLSX
-              </a>
-            )}
+            {String(f.type).startsWith("image/") ? <img src={f.url} alt="" loading="lazy" /> : <div className="doc">XLSX</div>}
             <div className="body">
               <h3>{f.title}</h3>
-              <p className="small">{f.blurb}</p>
               <div className="actions">
                 <button type="button" className="btn small primary" onClick={() => void share(f)}>
                   Send to Leppy
@@ -576,7 +508,7 @@ export function ProduceManager({ view }: { view: R }) {
   const b = view.briefing;
   return (
     <>
-      <Section title="Today">
+      <Section title="Numbers" id="numbers">
         <div className="grid two">
           <Card title="Produce sales yesterday" source="legacy" ask={{ question: "How did yesterday go?", focus: { kind: "sales", department: "produce" }, about: "yesterday's sales" }}>
             <Block data={b}>
@@ -592,7 +524,7 @@ export function ProduceManager({ view }: { view: R }) {
             <Block data={view.stock}>
               {(d) =>
                 rows(d, "items").length === 0 ? (
-                  <Empty>No on-hand counts for today&rsquo;s items.</Empty>
+                  <Empty>No counts.</Empty>
                 ) : (
                   <table className="stack three">
                     <thead>
@@ -629,7 +561,14 @@ export function ProduceManager({ view }: { view: R }) {
             </Block>
           </Card>
           <Card title="Deliveries today" source="legacy" ask={{ question: "What's on the truck today?", focus: { kind: "deliveries", day: "today" }, about: "today's deliveries" }}>
-            <Block data={b}>{(d) => (rows(d, "deliveries_today").length ? <DeliveryList orders={rows(d, "deliveries_today")} /> : <Empty>No trucks are due today.</Empty>)}</Block>
+            <Block data={b}>
+              {(d) => (
+                <>
+                  {rows(d, "deliveries_today").length ? <DeliveryList orders={rows(d, "deliveries_today")} /> : <Empty>No trucks today.</Empty>}
+                  {rows(d, "deliveries_tomorrow").length ? <p className="small" style={{ marginTop: 10 }}>Tomorrow: {rows(d, "deliveries_tomorrow").map((o) => `${title(o.vendor)} ${o.due ?? ""}, ${o.cases} cases`).join("; ")}</p> : null}
+                </>
+              )}
+            </Block>
             <Block data={view.invoice}>
               {(inv) => (
                 <div style={{ marginTop: 14 }}>
@@ -661,17 +600,7 @@ export function ProduceManager({ view }: { view: R }) {
               )}
             </Block>
           </Card>
-          <Card title="Deliveries tomorrow" source="legacy">
-            <Block data={b}>{(d) => (rows(d, "deliveries_tomorrow").length ? <DeliveryList orders={rows(d, "deliveries_tomorrow")} /> : <Empty>No trucks are due tomorrow.</Empty>)}</Block>
-          </Card>
-        </div>
-      </Section>
-      <Samples />
-      <Section title="Recent">
-        <div className="grid two">
           <ClaimsCard claims={view.claims} />
-          <PricesCard prices={view.prices} />
-          <RemindersCard reminders={view.reminders} />
         </div>
       </Section>
     </>
@@ -679,6 +608,7 @@ export function ProduceManager({ view }: { view: R }) {
 }
 
 function CateringCard({ orders }: { orders: R[] }) {
+  if (orders.length === 0) return null;
   return (
     <Card title="Catering pickups today" source="legacy">
       {orders.length === 0 ? (
@@ -705,42 +635,25 @@ function CateringCard({ orders }: { orders: R[] }) {
 export function DeliManager({ view, me }: { view: R; me: R }) {
   const b = view.briefing;
   return (
-    <>
-      <Section title="Today">
-        <div className="grid two">
-          <Card title="Deli sales yesterday" source="legacy" ask={{ question: "How did yesterday go?", focus: { kind: "sales", department: "deli" }, about: "yesterday's sales" }}>
-            <Block data={b}>
-              {(d) => (
-                <div className="stats">
-                  <Sales label={day(d.sales_are_for)} line={d.deli_sales_yesterday} />
-                  {d.deli_sales_yesterday?.budget != null ? <Figure label="Against budget" value={signed(d.deli_sales_yesterday.vs_budget_pct)} against={`budget ${money(d.deli_sales_yesterday.budget)}`} down={Number(d.deli_sales_yesterday.vs_budget_pct) < 0} /> : null}
-                </div>
-              )}
-            </Block>
-          </Card>
-          <WasteCard waste={view.waste} sandwich={unread(b) ? null : b?.sandwich_waste} />
-          <ParTable pars={view.pars} storeName={me.store?.name} />
-          <Card title="This week's par sheet" sub="Printed from the pars in force right now." source="leppy">
-            <p>A par changed here or by text is on the next sheet printed. Text Leppy a photo of the filled sheet at close.</p>
-            <div className="actions" style={{ marginTop: 12 }}>
-              <a className="btn" href={view.par_sheet} target="_blank" rel="noreferrer">
-                Open the par sheet
-              </a>
-            </div>
-          </Card>
-          <AuditCard audit={view.audit} />
-          <Block data={b}>{(d) => <CateringCard orders={rows(d, "catering_today")} />}</Block>
-        </div>
-      </Section>
-      <Samples />
-      <Section title="Recent">
-        <div className="grid two">
-          <ParRequestsCard requests={view.par_requests} />
-          <ClaimsCard claims={view.claims} />
-          <RemindersCard reminders={view.reminders} />
-        </div>
-      </Section>
-    </>
+    <Section title="Numbers" id="numbers">
+      <div className="grid two">
+        <Card title="Deli sales yesterday" source="legacy" ask={{ question: "How did yesterday go?", focus: { kind: "sales", department: "deli" }, about: "yesterday's sales" }}>
+          <Block data={b}>
+            {(d) => (
+              <div className="stats">
+                <Sales label={day(d.sales_are_for)} line={d.deli_sales_yesterday} />
+              </div>
+            )}
+          </Block>
+        </Card>
+        <WasteCard waste={view.waste} sandwich={unread(b) ? null : b?.sandwich_waste} />
+        <ParTable pars={view.pars} storeName={me.store?.name} sheet={view.par_sheet} />
+        <AuditCard audit={view.audit} />
+        <Block data={b}>{(d) => <CateringCard orders={rows(d, "catering_today")} />}</Block>
+        <ParRequestsCard requests={view.par_requests} />
+        <ClaimsCard claims={view.claims} />
+      </div>
+    </Section>
   );
 }
 
@@ -753,10 +666,9 @@ export function StoreManager({ view, me }: { view: R; me: R }) {
   const claims = rows(view.claims, "claims");
   const open = (dept: string) => claims.filter((c) => c.department === dept && c.state === "waiting");
   const dollars = (list: R[]) => money(list.reduce((t, c) => t + Number(c.total_dollars), 0), true);
-  const escalated = rows(view.par_requests, "requests").filter((r) => /store manager/.test(String(r.status)));
   return (
     <>
-      <Section title="Both departments">
+      <Section title="Numbers" id="numbers">
         <div className="grid two">
           <Card title="Produce" sources={["legacy", "leppy"]} ask={{ question: "How is produce doing?", focus: { kind: "department", department: "produce" }, about: "produce" }}>
             <Block data={b}>
@@ -784,60 +696,10 @@ export function StoreManager({ view, me }: { view: R; me: R }) {
               }}
             </Block>
           </Card>
-          <Card title="Come to you" sub="What the deli has not acted on goes to the store manager." source="leppy">
-            {escalated.length === 0 ? (
-              <Empty>Nothing has been escalated to you.</Empty>
-            ) : (
-              <ul className="list ruled">
-                {escalated.map((r) => (
-                  <li key={r.request_id}>
-                    <div className="main">
-                      <strong>{cap(r.item)} par</strong>: {r.from} to {r.to}
-                      <div className="small">asked by your regional manager {r.asked_minutes_ago} minutes ago{r.why_not ? ` · the deli said "${r.why_not}"` : ""}</div>
-                    </div>
-                    <div className="right">
-                      <Pill tone="warn">With you</Pill>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card title="Policy changes" source="leppy" ask={{ question: "What policy changes do I still need to acknowledge?", focus: { kind: "policy" }, about: "policy changes" }}>
-            <Block data={view.policy}>
-              {(d) =>
-                rows(d, "policy_changes").length === 0 ? (
-                  <Empty>No policy changes have been sent to you this week.</Empty>
-                ) : (
-                  <ul className="list ruled">
-                    {rows(d, "policy_changes").map((c, i) => (
-                      <li key={i}>
-                        <div className="main">
-                          <strong>{c.about}</strong>
-                          <div className="small">
-                            {c.change} · announced {c.announced}
-                          </div>
-                        </div>
-                        <div className="right">
-                          <Pill tone={c.acknowledged ? "ok" : "warn"}>{c.acknowledged ? "Acknowledged" : "Not acknowledged yet"}</Pill>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              }
-            </Block>
-          </Card>
           <TransfersCard transfers={view.transfers} />
           <Block data={b}>{(d) => <CateringCard orders={rows(d.deli, "catering_today")} />}</Block>
-          <ParTable pars={view.pars} storeName={me.store?.name} />
-        </div>
-      </Section>
-      <Samples />
-      <Section title="Recent">
-        <div className="grid two">
+          <ParTable pars={view.pars} storeName={me.store?.name} sheet={view.par_sheet} />
           <ClaimsCard claims={view.claims} heading="Claims from your store" />
-          <ParRequestsCard requests={view.par_requests} />
         </div>
       </Section>
     </>
@@ -930,6 +792,7 @@ function StoreGrid({ grid, deli }: { grid: unknown; deli: boolean }) {
 }
 
 function RollUpCard({ instruction }: { instruction: unknown }) {
+  if (unread(instruction)) return null;
   return (
     <Card title="Latest instruction" sub="Who has done it." source="leppy" ask={{ question: "Who has done the latest instruction?", focus: { kind: "instruction_roll_up" }, about: "the instruction roll-up" }}>
       <Block data={instruction}>
@@ -942,9 +805,9 @@ function RollUpCard({ instruction }: { instruction: unknown }) {
               From {d.from === "this person" ? "you" : d.from}, {d.sent}, to {d.sent_to}
               {d.showing ? ` (showing ${d.showing})` : ""}
             </p>
-            <div className="stats" style={{ marginBottom: 10 }}>
-              <Figure label="Done" value={`${d.counts?.done ?? 0} of ${d.counts?.audience ?? 0}`} against={d.summary} />
-            </div>
+            <p style={{ marginBottom: 10 }}>
+              <strong>{d.summary}</strong>
+            </p>
             <ul className="list ruled">
               {rows(d, "by_store").map((s) => (
                 <li key={s.store}>
@@ -970,6 +833,7 @@ function RollUpCard({ instruction }: { instruction: unknown }) {
 function PolicyCard({ policy }: { policy: R }) {
   const change = policy?.change;
   const hasChange = change && !unread(change);
+  if (!hasChange && rows(policy?.questions, "most_asked").length === 0) return null;
   return (
     <Card title="The handbook" sub="Whether your changes landed, and what people are asking." source="leppy" ask={{ question: "What are people asking the handbook?", focus: { kind: "policy" }, about: "the handbook" }}>
       {hasChange ? (
@@ -983,14 +847,10 @@ function PolicyCard({ policy }: { policy: R }) {
           </div>
           {change.check?.wrong_answers_given?.length ? <p className="small">Wrong answers given: {(change.check.wrong_answers_given as R[]).map((w) => `"${w.said}"${w.times > 1 ? ` (${w.times})` : ""}`).join(", ")}</p> : null}
         </div>
-      ) : (
-        <Empty>No policy change has been announced this week.</Empty>
-      )}
+      ) : null}
       <Block data={policy?.questions}>
         {(d) =>
-          rows(d, "most_asked").length === 0 ? (
-            <p className="small">{d.summary}</p>
-          ) : (
+          rows(d, "most_asked").length === 0 ? null : (
             <>
               <p className="small" style={{ marginBottom: 6 }}>
                 Asked in {d.period}, by job only:
@@ -1015,6 +875,7 @@ function PolicyCard({ policy }: { policy: R }) {
 }
 
 function RegionStockCard({ stock }: { stock: unknown }) {
+  if (unread(stock)) return null;
   return (
     <Card title={!unread(stock) && (stock as R)?.item ? `${cap((stock as R).item)} across your stores` : "Stock across your stores"} source="legacy" ask={!unread(stock) && (stock as R)?.item ? { question: `Who can spare ${String((stock as R).item).split(" ")[0]}?`, focus: { kind: "region_stock", item: (stock as R).item }, about: (stock as R).item } : undefined}>
       <Block data={stock}>
@@ -1055,9 +916,6 @@ function RegionStockCard({ stock }: { stock: unknown }) {
                 ))}
               </tbody>
             </table>
-            <p className="small" style={{ marginTop: 8 }}>
-              {d.summary}
-            </p>
           </>
         )}
       </Block>
@@ -1093,7 +951,6 @@ function ParReviewCard({ review }: { review: unknown }) {
                       <tr key={`${r.str_nbr}:${r.item}`}>
                         <td>
                           <strong>{cap(r.item)}</strong>
-                          <div className="small">Store has changed it: {r.store_has_changed_it}</div>
                         </td>
                         <td data-label="Store">{r.store}</td>
                         <td className="r" data-label="Par now">
@@ -1110,16 +967,13 @@ function ParReviewCard({ review }: { review: unknown }) {
                           {r.dollars_per_month ? <span className="unit">a month</span> : null}
                         </td>
                         <td className="full">
-                          <Actions buttons={[{ act: "ask_for_par", label: `Ask for ${r.suggested_par}`, item: r.item, store: r.str_nbr, par: r.suggested_par }]}>
-                            <AskAbout question={`Why should ${r.store} change its ${r.item} par from ${r.par_now} to ${r.suggested_par}?`} focus={{ kind: "par", store: r.str_nbr, store_name: r.store, item: r.item, par_now: r.par_now, suggested_par: r.suggested_par }} about={`${r.item} at ${r.store}`} />
-                          </Actions>
+                          <Actions buttons={[{ act: "ask_for_par", label: `Ask for ${r.suggested_par}`, item: r.item, store: r.str_nbr, par: r.suggested_par }]} />
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {rows(d, "pars_worth_changing").length > 6 ? <p className="small">And {rows(d, "pars_worth_changing").length - 6} more, smaller. Ask Leppy for the rest.</p> : null}
             </>
           )
         }
@@ -1130,60 +984,47 @@ function ParReviewCard({ review }: { review: unknown }) {
 
 export function RegionalManager({ view, me }: { view: R; me: R }) {
   const deli = me.department === "deli";
-  const decided = rows(view.claims, "decided");
   return (
-    <>
-      <Section title={`${cap(me.department)} across ${me.region?.name ?? "your region"}`}>
-        <div className="grid two">
-          <StoreGrid grid={view.grid} deli={deli} />
-          {deli ? <ParReviewCard review={view.par_review} /> : null}
-          <RollUpCard instruction={view.instruction} />
-          <PolicyCard policy={view.policy} />
-          <RegionStockCard stock={view.stock} />
-          {deli ? <AuditCard audit={view.audit} /> : null}
-          {deli ? <ParRequestsCard requests={view.par_requests} regional /> : null}
-        </div>
-      </Section>
-      <Samples />
-      <Section title="Recent">
-        <div className="grid two">
-          <Card title="Claims you have decided" source="leppy">
-            {decided.length === 0 ? (
-              <Empty>No claims decided yet.</Empty>
-            ) : (
-              <ul className="list ruled">
-                {decided.map((c) => (
-                  <li key={c.claim_id}>
-                    <div className="main">
-                      <strong>Claim {c.claim_id}</strong> · {c.store} · {c.vendor}
-                      <div className="small">
-                        {(c.lines as R[]).map((l) => `${l.cases} ${l.cases === 1 ? "case" : "cases"} ${l.item}, ${l.reason}`).join("; ")} · decided {c.decided}
-                      </div>
-                      <div style={{ marginTop: 4 }}>
-                        <Pill tone={STATE[c.state]?.tone}>{STATE[c.state]?.words ?? c.status}</Pill>{" "}
-                        {c.form ? (
-                          <a href={c.form} className="small">
-                            Filled claim form (.xlsx)
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="right">
-                      <strong>{money(c.total_dollars, true)}</strong>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="actions" style={{ marginTop: 12 }}>
-              <a className="btn small" href="/ap" target="_blank" rel="noreferrer">
-                Accounts Payable inbox
-              </a>
+    <Section title="Numbers" id="numbers">
+      <div className="grid two">
+        <StoreGrid grid={view.grid} deli={deli} />
+        {deli ? <ParReviewCard review={view.par_review} /> : null}
+        <RollUpCard instruction={view.instruction} />
+        <RegionStockCard stock={view.stock} />
+        <PolicyCard policy={view.policy} />
+        {deli ? <AuditCard audit={view.audit} /> : null}
+        {deli ? <ParRequestsCard requests={view.par_requests} regional /> : null}
+        <DecidedCard claims={rows(view.claims, "decided")} />
+      </div>
+    </Section>
+  );
+}
+
+function DecidedCard({ claims }: { claims: R[] }) {
+  if (claims.length === 0) return null;
+  return (
+    <Card title="Claims you decided" source="leppy">
+      <ul className="list ruled">
+        {claims.slice(0, 3).map((c) => (
+          <li key={c.claim_id}>
+            <div className="main">
+              <strong>Claim {c.claim_id}</strong> · {c.store}
+              <div style={{ marginTop: 4 }}>
+                <Pill tone={STATE[c.state]?.tone}>{STATE[c.state]?.words ?? c.status}</Pill>{" "}
+                {c.form ? (
+                  <a href={c.form} className="small">
+                    Claim form (.xlsx)
+                  </a>
+                ) : null}
+              </div>
             </div>
-          </Card>
-        </div>
-      </Section>
-    </>
+            <div className="right">
+              <strong>{money(c.total_dollars, true)}</strong>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -1258,7 +1099,7 @@ export function GameMaster({ gm }: { gm: R }) {
                 <Empty>Nothing has happened yet.</Empty>
               ) : (
                 <ul className="feed">
-                  {rows(d, "events").map((e, i) => (
+                  {rows(d, "events").slice(0, 10).map((e, i) => (
                     <li key={i}>
                       <span>{e.says}</span>
                       <time>{e.ago}</time>
@@ -1274,9 +1115,9 @@ export function GameMaster({ gm }: { gm: R }) {
   );
 }
 
-export function Section({ title: heading, count, children }: { title: string; count?: number; children: ReactNode }) {
+export function Section({ title: heading, count, id, children }: { title: string; count?: number; id?: string; children: ReactNode }) {
   return (
-    <section className="section">
+    <section className="section" id={id}>
       <h2>
         {heading}
         {count ? <span className="count">{count}</span> : null}

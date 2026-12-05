@@ -54,14 +54,13 @@ export function AskAbout({ question, focus, about, label = "Ask Leppy" }: { ques
   );
 }
 
-export function Card({ title, sub, source, sources, ask, wide, className, children }: { title: string; sub?: ReactNode; source?: string; sources?: string[]; ask?: { question: string; focus?: R; about?: string }; wide?: boolean; className?: string; children: ReactNode }) {
+export function Card({ title, source, sources, ask, wide, className, children }: { title: string; sub?: ReactNode; source?: string; sources?: string[]; ask?: { question: string; focus?: R; about?: string }; wide?: boolean; className?: string; children: ReactNode }) {
   const tags = sources ?? (source ? [source] : []);
   return (
     <section className={`card${wide ? " wide" : ""}${className ? ` ${className}` : ""}`}>
       <header>
         <div>
           <h3>{title}</h3>
-          {sub ? <p className="sub">{sub}</p> : null}
         </div>
         {ask ? (
           <div className="tools">

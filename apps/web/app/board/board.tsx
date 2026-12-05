@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cap, rows, unread, type R } from "@/lib/format";
 import { Ask, type AskHandle } from "./ask";
 import { BoardContext, type BoardActions, type Pressed } from "./ui";
-import { DeliManager, GameMaster, NeedsYou, ProduceManager, RegionalManager, Section, StoreManager } from "./views";
+import { DeliManager, GameMaster, NeedsYou, ProduceManager, RegionalManager, Samples, Section, StoreManager } from "./views";
 
 // One person's board.
 //
@@ -152,6 +152,11 @@ export function BoardView({ board, trouble, updated, askOpen }: { board: R; trou
           <div className="when">{board.story?.says}</div>
         </div>
       </header>
+      <nav className="tabs" aria-label="On this board">
+        <a href="#needs">Needs you{needCount ? ` (${needCount})` : ""}</a>
+        <a href="#numbers">Numbers</a>
+        <a href="#samples">Samples</a>
+      </nav>
 
       {trouble ? (
         <p className="banner" role="status">
@@ -164,7 +169,7 @@ export function BoardView({ board, trouble, updated, askOpen }: { board: R; trou
         </p>
       ) : null}
 
-      <Section title="Needs you" count={needCount}>
+      <Section title="Needs you" count={needCount} id="needs">
         <NeedsYou needs={board.needs} view={view} />
       </Section>
 
@@ -174,9 +179,7 @@ export function BoardView({ board, trouble, updated, askOpen }: { board: R; trou
       {me.job === "produce_regional_manager" || me.job === "deli_regional_manager" ? <RegionalManager view={view} me={me} /> : null}
       {board.gm ? <GameMaster gm={board.gm as R} /> : null}
 
-      <p className="small" style={{ marginTop: 28, textAlign: "center" }}>
-        FreshyMart is a fictional grocery chain made for this demo. Text Leppy &ldquo;swap&rdquo; to try another job; this board follows.
-      </p>
+      <Samples />
     </div>
   );
 }
