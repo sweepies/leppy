@@ -10,8 +10,8 @@ import { defineHook } from "eve/hooks";
 // gap between `model.requested` and `model.settled` is the model's own time and
 // the gap between `call.requested` and `call.settled` is a tool's.
 
-function line(what: string, ctx: { turn: { id: string } | null; now: Date }, more: Record<string, unknown> = {}): void {
-  console.log(`LEPPY-METRIC ${JSON.stringify({ what, turn: ctx.turn?.id ?? null, at: ctx.now.getTime(), ...more })}`);
+function line(what: string, ctx: { session: { id: string }; turn: { id: string } | null; now: Date }, more: Record<string, unknown> = {}): void {
+  console.log(`LEPPY-METRIC ${JSON.stringify({ what, session: ctx.session.id, turn: ctx.turn?.id ?? null, at: ctx.now.getTime(), ...more })}`);
 }
 
 export default defineHook({
