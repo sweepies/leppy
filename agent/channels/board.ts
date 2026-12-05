@@ -30,21 +30,20 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 function page(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light"><meta name="theme-color" content="#edf2ed"><meta name="robots" content="noindex">
 <title>${esc(title)}</title>
 <meta property="og:title" content="Your board">
 <meta property="og:description" content="Everything waiting on you at FreshyMart, from Leppy. This link opens once.">
 <meta property="og:image" content="${DEPLOYMENT_URL}/leppy-avatar.jpg">
 <style>
-  :root { --green: #17402a; --ink: #17211b; --muted: #5f6b62; --bg: #f7faf7; --card: #fff; --line: #d5ddd6; }
-  @media (prefers-color-scheme: dark) { :root { --green: #8fd8a8; --ink: #eef3ef; --muted: #a3b0a7; --bg: #101612; --card: #18211b; --line: #2c3a31; } }
+  :root { --green: #103621; --ink: #0c1610; --muted: #414e45; --bg: #edf2ed; --card: #fff; --line: #b4c1b7; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
   main { max-width: 360px; text-align: center; }
   img { width: 88px; height: 88px; border-radius: 50%; }
   h1 { font-size: 24px; margin: 16px 0 6px; color: var(--green); }
   p { margin: 0 0 20px; color: var(--muted); }
-  button { font: inherit; font-weight: 600; padding: 13px 22px; border-radius: 12px; border: 0; background: var(--green); color: var(--bg); width: 100%; cursor: pointer; }
+  button { font: inherit; font-weight: 600; padding: 13px 22px; border-radius: 12px; border: 0; background: var(--green); color: #fff; width: 100%; cursor: pointer; }
 </style></head><body><main>
 <img src="/leppy-avatar.jpg" alt="">
 ${body}

@@ -100,7 +100,7 @@ export function NeedsYou({ needs, view }: { needs: unknown; view: R }) {
 function SalesTile({ label, line, focus }: { label: string; line: R | null | undefined; focus: R }) {
   if (!line || line.sales == null) return null;
   const down = line.vs_last_year_pct != null && Number(line.vs_last_year_pct) < 0;
-  return <Tile label={label} value={money(line.sales)} line={line.last_year == null ? undefined : `${signed(line.vs_last_year_pct)} vs last year`} off={down} ask={{ question: `How did ${label.toLowerCase()} go yesterday?`, focus: { kind: "sales", ...focus }, about: label.toLowerCase() }} />;
+  return <Tile label={label} value={money(line.sales)} line={line.last_year == null ? undefined : `${signed(line.vs_last_year_pct)} vs LY`} off={down} ask={{ question: `How did ${label.toLowerCase()} go yesterday?`, focus: { kind: "sales", ...focus }, about: label.toLowerCase() }} />;
 }
 
 function ClaimsTile({ claims }: { claims: unknown }) {
@@ -133,7 +133,7 @@ function ParTable({ pars, sheet }: { pars: unknown; sheet?: string }) {
           <tr>
             <th>Item</th>
             <th className="r">Par</th>
-            <th className="r">Suggested</th>
+            <th className="r">Suggest</th>
             <th className="r">$/mo</th>
           </tr>
         </thead>
@@ -296,7 +296,7 @@ export function RegionalManager({ view, me }: { view: R; me: R }) {
               <tr>
                 <th>Store</th>
                 <th className="r">Sales</th>
-                <th className="r">vs LY</th>
+                <th className="r opt">vs LY</th>
                 <th className="r">{wasteHead}</th>
               </tr>
             </thead>
@@ -313,7 +313,7 @@ export function RegionalManager({ view, me }: { view: R; me: R }) {
                         {flagged ? <Dot /> : null}
                       </th>
                       <td className="r">{money(s.sales.dollars)}</td>
-                      <td className="r">
+                      <td className="r opt">
                         {s.sales.off ? <Dot /> : null}
                         {signed(s.sales.vs_last_year_pct)}
                       </td>
@@ -363,7 +363,7 @@ export function RegionalManager({ view, me }: { view: R; me: R }) {
                 <tr>
                   <th scope="row">Region</th>
                   <td className="r">{money(grid.region_total.sales)}</td>
-                  <td className="r">{signed(grid.region_total.vs_last_year_pct)}</td>
+                  <td className="r opt">{signed(grid.region_total.vs_last_year_pct)}</td>
                   <td className="r">{wasteTotal ? money(wasteTotal) : "–"}</td>
                 </tr>
               </tfoot>
