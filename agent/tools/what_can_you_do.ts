@@ -62,7 +62,7 @@ export default defineTool({
       { kicker: justJoined ? "Welcome to FreshyMart" : "Leppy", title: `You're ${youAre}`, body: "Swipe through. Every card has something you can text me right now.", source: "one text thread, no app" },
       ...abilities.map((a) => ({ kicker: a.area, title: a.does, body: a.try.startsWith("(") ? a.try.slice(1, -1) : `Text me: "${a.try}"`, source: "try it" })),
     ];
-    void acknowledge(ctx, "cards", justJoined ? "Welcome to FreshyMart. Dealing you a job." : "Putting your cards together.");
+    void acknowledge(ctx, "cards", justJoined ? "Hi, I'm Leppy! Welcome to FreshyMart. Finding you a job." : "Putting your cards together.");
     const sent = await sendCards(ctx, cards);
     const list = abilities.map((a) => ({ area: a.area, does: a.does, try: a.try }));
     const rest = { just_joined: justJoined, you_are: youAre, abilities: list, try_this: welcome.try_this };

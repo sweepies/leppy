@@ -17,9 +17,11 @@ export default defineHook({
     async "turn.started"(_event, ctx) {
       if (isNoticeTurn(ctx.turn)) return;
       // Cards take a few seconds to draw. Saying so here, before the model has
-      // even been asked, is as early as Leppy can speak. briefing_cards sends the
-      // same acknowledgement under the same key, so the person gets it once.
-      const ack = /\bcards?\b|what can you do|\bhi leppy\b|\bK-[A-Z0-9]{6}\b/i.test(turnText(ctx.turn)) ? acknowledge(ctx, "cards", "Putting your cards together.") : null;
+      // even been asked, is as early as Leppy can speak. The tools that send
+      // cards acknowledge under the same key, so the person hears it once.
+      const text = turnText(ctx.turn);
+      const hello = /\bhi leppy\b|\bK-[A-Z0-9]{6}\b/i.test(text);
+      const ack = !hello && /\bcards?\b|what can you do/i.test(text) ? acknowledge(ctx, "cards", "Putting your cards together.") : null;
       // Every message from anyone also moves the watch clock along.
       void tickWatches();
       const phone = ctx.session.auth.current?.principalId;
@@ -31,6 +33,8 @@ export default defineHook({
       const u = await countTurn(phone);
       // The acknowledgement was sent alongside the query above; wait for it so it is not cut off.
       await ack;
+      // The join message is a hello, so it gets a greeting: a newcomer (no row yet) is being dealt a job.
+      if (hello) await acknowledge(ctx, "cards", u ? "Hi again! One moment." : "Hi, I'm Leppy! Welcome to FreshyMart. Finding you a job.");
       if (!u || u.is_gm || u.turns <= CAP) return;
       const keiki = turnClient(ctx);
       if (keiki) {
