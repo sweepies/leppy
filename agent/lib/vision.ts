@@ -5,7 +5,7 @@ import { leppy } from "./db";
 import type { TurnCtx, User } from "./identity";
 import { turnClient } from "./keiki";
 import { sampleFiles } from "./sample-files";
-import { SITE_URL } from "./site";
+import { SITE_HOSTS } from "./site";
 
 // Reading paperwork from a photo: fetch the image, ask a vision model for
 // structured data, and keep each reading so the same photo is never read twice.
@@ -95,7 +95,7 @@ export async function loadImage(ctx: TurnCtx, input: ImageInput): Promise<({ ok:
     if (url.protocol !== "https:") return { ok: false, problem: "The link must start with https://." };
     // A link to one of Leppy's own sample files is answered from the bundle, with no request.
     const own = url.pathname.match(/^\/samples\/([^/]+)$/);
-    if (own && url.host === new URL(SITE_URL).host && sampleFiles[own[1]!]) return sample(own[1]!);
+    if (own && SITE_HOSTS.includes(url.host) && sampleFiles[own[1]!]) return sample(own[1]!);
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
       if (!res.ok) return { ok: false, problem: `The link did not open (status ${res.status}).` };

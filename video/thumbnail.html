@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Leppy thumbnail</title>
+    <style>
+      @font-face { font-family: "Allo"; src: url("assets/AlloVariableFriendly.woff2") format("woff2"); font-weight: 100 900; }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; }
+      body { background: #eef8f0; color: #17402a; font-family: "Allo", -apple-system, "Helvetica Neue", Arial, sans-serif; position: relative; }
+      .blob { position: absolute; border-radius: 50%; background: #dcefe1; }
+      .blob.a { width: 980px; height: 980px; left: -330px; top: -420px; }
+      .blob.b { width: 760px; height: 760px; right: -220px; bottom: -330px; }
+      .left { position: absolute; left: 130px; top: 0; bottom: 0; width: 980px; display: flex; flex-direction: column; justify-content: center; }
+      .who { display: flex; align-items: center; gap: 34px; }
+      .avatar { width: 190px; height: 190px; border-radius: 50%; background: url("assets/leppy-avatar.jpg") center / cover; border: 12px solid #fff; box-shadow: 0 24px 60px rgba(23, 64, 42, 0.22); }
+      .name { font-size: 250px; font-weight: 800; letter-spacing: -9px; line-height: 0.9; }
+      .line { margin-top: 44px; font-size: 92px; font-weight: 800; letter-spacing: -2.5px; line-height: 1.04; }
+      .line span { color: #d2693c; }
+      .sub { margin-top: 30px; font-size: 50px; font-weight: 600; color: #4f6b5a; line-height: 1.2; }
+      .phone { position: absolute; right: 150px; top: 96px; width: 520px; height: 888px; border-radius: 76px; background: #17402a; padding: 16px; box-shadow: 0 50px 110px rgba(23, 64, 42, 0.32); transform: rotate(3deg); }
+      .screen { width: 100%; height: 100%; border-radius: 62px; background: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 30px 26px 40px; gap: 16px; }
+      .msg { max-width: 86%; padding: 20px 26px; border-radius: 34px; font-size: 33px; font-weight: 500; line-height: 1.24; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+      .me { align-self: flex-end; background: #0b84ff; color: #fff; border-bottom-right-radius: 10px; }
+      .it { align-self: flex-start; background: #e9e9eb; color: #111; border-bottom-left-radius: 10px; }
+      .it b { font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <div class="blob a"></div>
+    <div class="blob b"></div>
+    <div class="left">
+      <div class="who">
+        <div class="avatar"></div>
+        <div class="name">Leppy</div>
+      </div>
+      <div class="line">Your whole chain,<br /><span>one text thread.</span></div>
+      <div class="sub">An AI agent for large retailers,<br />on top of the systems you already have.</div>
+    </div>
+    <div class="phone">
+      <div class="screen">
+        <div class="msg me">Truck only unloaded 12 of 15 romaine and 2 are slimy</div>
+        <div class="msg it">Claim filed: <b>$140</b> against Earthy Boys. Waiting for your regional manager.</div>
+        <div class="msg me">who can spare romaine?</div>
+        <div class="msg it">Point Grey can spare <b>9 cases</b>. Want me to ask?</div>
+      </div>
+    </div>
+  </body>
+</html>
