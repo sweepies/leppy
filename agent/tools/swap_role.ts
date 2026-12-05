@@ -1,6 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { leppy } from "../lib/db";
+import { clearHistoryAfterThisTurn } from "../lib/fresh-start";
 import { describeRole, requireUser, type User } from "../lib/identity";
 import { welcomeFor } from "../lib/welcome";
 
@@ -16,6 +17,8 @@ export default defineTool({
     const role = want === "any" ? null : want === "produce_manager" || want === "deli_manager" ? "dept_manager" : want.endsWith("regional_manager") ? "regional_manager" : want;
     const dept = want.startsWith("produce_") ? "PRD" : want.startsWith("deli_") ? "DLI" : null;
     const [next] = await leppy<User>("select * from claim_slot($1, $2, $3, $4)", [user.org_id, user.phone, role, dept]);
+    // The new job starts with a clean conversation.
+    await clearHistoryAfterThisTurn(user.org_id, ctx.session?.id);
     // The welcome to the new role ends with the same line a newcomer gets.
     return { was: describeRole(user), now: describeRole(next!), ...(await welcomeFor(next!)) };
   },

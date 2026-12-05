@@ -1,7 +1,7 @@
 import { allStores, money } from "./claims";
 import { leppy, leppyTx, type Row } from "./db";
 import { describeRole, NotAllowed, type User } from "./identity";
-import { parReport, type ParLine } from "./legacy-data";
+import { currentPars, parReport, type ParLine } from "./legacy-data";
 import { notifyUser } from "./notify";
 import { SITE_URL } from "./site";
 
@@ -19,15 +19,8 @@ const WORTH_DOLLARS = 150;
 
 const isDeliRegional = (u: User) => u.role === "regional_manager" && (u.dept_cd == null || u.dept_cd === "DLI");
 
-/** The latest par each store has set for each item. */
-export async function currentPars(orgId: string, stores: number[]): Promise<Map<string, { par: number; set_as: string; stepped_in: boolean; age_s: number }>> {
-  const rows = await leppy(
-    `select distinct on (str_nbr, itm_nbr) str_nbr, itm_nbr, par_qty, set_as, stepped_in, extract(epoch from now() - set_at)::int as age_s
-     from store_pars where org_id = $1 and str_nbr = any($2::int[]) order by str_nbr, itm_nbr, set_at desc`,
-    [orgId, stores],
-  );
-  return new Map(rows.map((r) => [`${r.str_nbr}:${r.itm_nbr}`, { par: Number(r.par_qty), set_as: r.set_as, stepped_in: r.stepped_in, age_s: Number(r.age_s) }]));
-}
+// The par in force is read in legacy-data.ts, next to the figures it is compared with.
+export { currentPars };
 
 function pick(lines: ParLine[], item: string): ParLine[] {
   const asked = item.trim().toLowerCase();
@@ -69,7 +62,7 @@ export async function setPar(user: User, input: SetParInput, opts: { tellRegiona
   const name = stores.get(store)?.name ?? `store ${store}`;
 
   if (!Number.isInteger(input.par) || input.par < 0) return { ok: false, problem: "A par is a whole number of items to make each day." };
-  const lines = (await parReport(user.org_id, [store])).byStore.get(store) ?? [];
+  const lines = (await parReport(user.org_id, [store], user.id)).byStore.get(store) ?? [];
   const matches = pick(lines, input.item);
   if (matches.length === 0) return { ok: false, problem: `No deli item made at ${name} matches "${input.item}".`, items: lines.map((l) => l.item) };
   if (matches.length > 1) return { ok: false, problem: `"${input.item}" could be more than one item. Ask which.`, could_be: matches.map((l) => l.item) };
@@ -133,24 +126,28 @@ export async function parReview(user: User, onlyStore?: number): Promise<Row> {
     if (!scope.includes(onlyStore)) throw new NotAllowed("That store is outside what this person looks after.");
     scope = [onlyStore];
   }
-  const [{ byStore }, set] = await Promise.all([parReport(user.org_id, scope), currentPars(user.org_id, scope)]);
+  // The lines carry the par in force and the same suggestion par_advice gives, so the two always agree.
+  const { byStore, set } = await parReport(user.org_id, scope, user.id);
   const rows: Row[] = [];
   for (const store of scope) {
     for (const l of byStore.get(store) ?? []) {
       const mine = set.get(`${store}:${l.itm_nbr}`);
-      const par = mine?.par ?? l.par;
-      const gap = l.suggested_par - par;
+      const gap = l.change;
       const costly = l.thrown_out_dollars_per_month >= WORTH_DOLLARS || l.days_sold_out >= l.days / 2;
-      if (Math.abs(gap) < Math.max(2, par * WORTH_CHANGING) || !costly) continue;
+      if (Math.abs(gap) < Math.max(2, l.par * WORTH_CHANGING) || !costly) continue;
+      // After a change the figures are the old par's: what is left to save is what the new par would still throw out.
+      const dollars = gap < 0 ? (l.par_changed ? (l.saves_dollars_per_month ?? 0) : l.thrown_out_dollars_per_month) : 0;
+      const before = l.par_changed ? ` under the old par of ${l.par_before_change}` : "";
       rows.push({
         store: stores.get(store)?.name,
         str_nbr: store,
         item: l.item,
-        par_now: par,
+        par_now: l.par,
         suggested_par: l.suggested_par,
-        problem: gap < 0 ? `about ${Math.round(l.avg_thrown_out)} a day thrown out, ${money(l.thrown_out_dollars_per_month)} a month` : `sold out on ${l.days_sold_out} of the last ${l.days} days`,
-        dollars_per_month: gap < 0 ? l.thrown_out_dollars_per_month : 0,
+        problem: gap < 0 ? `about ${Math.round(l.avg_thrown_out)} a day thrown out${before}, ${money(l.thrown_out_dollars_per_month)} a month` : `sold out on ${l.days_sold_out} of the last ${l.days} days${before}`,
+        dollars_per_month: dollars,
         store_has_changed_it: mine ? `yes, to ${mine.par}` : "no, still on the printed par",
+        par_changed: l.par_changed,
       });
     }
   }
@@ -203,7 +200,7 @@ export async function requestParChange(user: User, input: { item: string; par: n
   const matches = pick(lines, input.item);
   if (matches.length !== 1) return { ok: false, problem: matches.length ? `"${input.item}" could be more than one item. Ask which.` : `No deli item made at ${s.name} matches "${input.item}".`, items: (matches.length ? matches : lines).map((l) => l.item) };
   const line = matches[0]!;
-  const now = (await currentPars(user.org_id, [s.number])).get(`${s.number}:${line.itm_nbr}`)?.par ?? line.par;
+  const now = line.par;
   if (now === input.par) return { ok: true, asked: false, what_happened: `${s.name}'s ${line.item} par is already ${now}. Nothing to ask.` };
 
   const [open] = await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.str_nbr = $2 and r.itm_nbr = $3 and r.status in ('asked', 'escalated')`, [user.org_id, s.number, line.itm_nbr]);
@@ -265,6 +262,23 @@ export async function answerParRequest(user: User, input: { request_id?: number;
   const done = await setPar(user, { item: String(r.itm_nbr), par: Number(r.to_par), reason: "asked for by the regional manager" }, { tellRegional: false });
   await notifyUser(r.asked_by, { kind: "par_request_answered", ref: `par_request:${r.id}:yes`, body: `${name} has changed its ${r.itm_name} par from ${r.from_par} to ${r.to_par}, as you asked.` });
   return { ...done, request_id: Number(r.id), as_asked_by: "their regional manager" };
+}
+
+/**
+ * The regional manager's requests waiting on this person's answer right now,
+ * oldest first: for a deli manager every open one at their store, for a store
+ * manager the ones that have been escalated to them. Whoever holds the job
+ * now sees them, whether or not they held it when the request was made.
+ */
+export async function openParRequestsFor(user: User): Promise<{ id: number; item: string; from: number; to: number; escalated: boolean; reason: string | null; age_s: number }[]> {
+  const deli = user.role === "dept_manager" && user.dept_cd === "DLI";
+  if (user.str_nbr == null || (!deli && user.role !== "store_manager")) return [];
+  const rows = await leppy(
+    `select id, itm_name, from_par, to_par, status, reason, extract(epoch from now() - created_at)::int as age_s
+     from par_requests where org_id = $1 and str_nbr = $2 and status = any($3::text[]) order by created_at limit 8`,
+    [user.org_id, user.str_nbr, deli ? ["asked", "escalated"] : ["escalated"]],
+  );
+  return rows.map((r) => ({ id: Number(r.id), item: String(r.itm_name), from: Number(r.from_par), to: Number(r.to_par), escalated: r.status === "escalated", reason: r.reason, age_s: Number(r.age_s) }));
 }
 
 /** Send one waiting request on to the store manager. Returns false when it was no longer waiting. */

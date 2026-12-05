@@ -101,7 +101,7 @@ async function openDirectives(user: User) {
 
 /** The deli's weekly sandwich goal and where the store stands against it. */
 async function sandwichGoal(user: User, store: number, directives: Awaited<ReturnType<typeof openDirectives>>) {
-  const waste = await sandwichWaste(user.org_id, [store]);
+  const waste = await sandwichWaste(user.org_id, [store], user.id);
   if (!waste) return null;
   // The target is read from the goal's own wording, e.g. "under 10% of what you make".
   const goal = directives.find((d) => d.kind === "goal" && /sandwich/i.test(d.text) && /\d+(\.\d+)?\s*%/.test(d.text));
@@ -112,13 +112,16 @@ async function sandwichGoal(user: User, store: number, directives: Awaited<Retur
     last_7_days: { made: waste.made, thrown_out: waste.thrown_out, thrown_out_pct_of_made: waste.thrown_out_pct_of_made, thrown_out_dollars: waste.thrown_out_dollars },
     meeting_goal: target === null || waste.thrown_out_pct_of_made === null ? null : waste.thrown_out_pct_of_made < target,
     biggest_item: waste.biggest_item,
-    next: "par_advice says what to make instead.",
+    // The store may already have acted on the item behind the waste.
+    next: waste.biggest_item?.par_changed
+      ? "The par for the biggest item has already been changed (biggest_item.par_changed): say so, and that these figures are from before the change. Do not suggest lowering it again; par_advice compares the new par with demand."
+      : "par_advice says what to make instead.",
   };
 }
 
 export default defineTool({
   description:
-    "The person's morning briefing as data, for their role. Produce manager: yesterday's produce sales against last year, today's deliveries with the biggest lines, tomorrow's deliveries. Deli manager: yesterday's deli sales against last year, today's catering orders, the weekly sandwich-waste goal and where they stand, and the item driving it. Store manager: both departments in brief. Regional manager: their own department's sales yesterday at each store in the region against last year, and that department's region total (a produce regional manager gets produce only, a deli regional manager deli only). Always includes open goals and directives addressed to them. Call it when someone has just joined, says good morning, or asks for their briefing, what's on today, or how yesterday went. Turn it into two short texts' worth of plain sentences.",
+    "The person's morning briefing as data, for their role. Produce manager: yesterday's produce sales against last year, today's deliveries with the biggest lines, tomorrow's deliveries. Deli manager: yesterday's deli sales against last year, today's catering orders, the weekly sandwich-waste goal and where they stand, and the item driving it with its par in force (par_changed is there when the store has already changed that par: the waste figures are from before the change). Store manager: both departments in brief. Regional manager: their own department's sales yesterday at each store in the region against last year, and that department's region total (a produce regional manager gets produce only, a deli regional manager deli only). Always includes open goals and directives addressed to them. Call it when someone has just joined, says good morning, or asks for their briefing, what's on today, or how yesterday went. Turn it into two short texts' worth of plain sentences.",
   inputSchema: z.object({}),
   async execute(_input, ctx) {
     const { user } = await requireUser(ctx);
@@ -159,7 +162,7 @@ export default defineTool({
           deli: {
             sales_yesterday: dept("DLI"),
             catering_today: catering.map((c) => ({ customer: c.customer, pickup: c.pickup, order: c.order, amount: c.amount })),
-            sandwich_waste: goal && { target_pct: goal.target_pct, thrown_out_pct_of_made: goal.last_7_days.thrown_out_pct_of_made, thrown_out_dollars_last_7_days: goal.last_7_days.thrown_out_dollars, meeting_goal: goal.meeting_goal, biggest_item: goal.biggest_item?.item },
+            sandwich_waste: goal && { target_pct: goal.target_pct, thrown_out_pct_of_made: goal.last_7_days.thrown_out_pct_of_made, thrown_out_dollars_last_7_days: goal.last_7_days.thrown_out_dollars, meeting_goal: goal.meeting_goal, biggest_item: goal.biggest_item?.item, biggest_item_par: goal.biggest_item?.par, biggest_item_par_changed: goal.biggest_item?.par_changed },
           },
           goals_and_directives: directives,
           missing,

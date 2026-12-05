@@ -7,7 +7,7 @@ const sum = (lines: ParLine[], f: (l: ParLine) => number) => lines.reduce((a, l)
 
 export default defineTool({
   description:
-    "What the deli should make: for each sandwich and sushi item over the last 28 days, the par, the average made, sold and thrown out per day, how many days it sold out, dollars thrown out per day and per month, and a suggested par with the reason. Use it for 'where is my waste coming from', 'what should I make tomorrow', 'are my pars right'. For a deli or store manager it covers their store. For a deli regional manager it summarises every store in the region; pass str_nbr for one store's full detail. A produce manager or produce regional manager is refused: pars are the deli's.",
+    "What the deli should make: for each sandwich and sushi item over the last 28 days, the par in force now (the store's own latest change, or the printed par), the average made, sold and thrown out per day, how many days it sold out, dollars thrown out per day and per month, and a suggested par with the reason, compared with the par in force. When an item has par_changed, the store has already changed that par and the made, sold and thrown-out figures are from before the change: say par_changed first, in those words, and never suggest again a change the store has just made (change 0 means the new par is right). Use it for 'where is my waste coming from', 'what should I make tomorrow', 'are my pars right'. For a deli or store manager it covers their store. For a deli regional manager it summarises every store in the region; pass str_nbr for one store's full detail. A produce manager or produce regional manager is refused: pars are the deli's.",
   inputSchema: z.object({
     str_nbr: z.number().int().optional().describe("Deli regional managers only: one store in their region to see in full. Leave out otherwise."),
   }),
@@ -19,7 +19,7 @@ export default defineTool({
     return plainProblems(async () => {
       const scope = await scopeOf(user);
       const store = storeInScope(scope, str_nbr);
-      const report = await parReport(user.org_id, store === null ? scope.numbers : [store]);
+      const report = await parReport(user.org_id, store === null ? scope.numbers : [store], user.id);
       if (!report.byStore.size) return { ok: false, problem: "There are no production sheets for the last 28 days, so there is nothing to compare what was made against. Ask for a photo of the production sheet." };
 
       if (store !== null) {
@@ -31,6 +31,7 @@ export default defineTool({
           items,
           total_thrown_out_dollars_per_month: sum(items, (l) => l.thrown_out_dollars_per_month),
           total_saved_per_month_by_lowering_pars: sum(items, (l) => l.saves_dollars_per_month ?? 0),
+          pars_changed_since_these_figures: items.filter((l) => l.par_changed).map((l) => `${l.item}: ${l.par_changed}`),
           rule: PAR_RULE,
         };
       }
@@ -54,7 +55,8 @@ export default defineTool({
             stores_selling_out_most_days: lines.filter((l) => l.days_sold_out / l.days > 0.5).length,
             thrown_out_dollars_per_month: sum(lines, (l) => l.thrown_out_dollars_per_month),
             saves_dollars_per_month: sum(lines, (l) => l.saves_dollars_per_month ?? 0),
-            worst_store: worst.thrown_out_dollars_per_month > 0 ? { store: worst.store, thrown_out_dollars_per_month: worst.thrown_out_dollars_per_month, par: worst.par, suggested_par: worst.suggested_par } : null,
+            stores_that_changed_this_par: lines.filter((l) => l.par_changed).length || undefined,
+            worst_store: worst.thrown_out_dollars_per_month > 0 ? { store: worst.store, name: scope.stores.find((x) => x.number === worst.store)?.name, thrown_out_dollars_per_month: worst.thrown_out_dollars_per_month, par: worst.par, suggested_par: worst.suggested_par, par_changed: worst.par_changed } : null,
           };
         })
         .sort((a, b) => b.thrown_out_dollars_per_month - a.thrown_out_dollars_per_month);
@@ -65,6 +67,7 @@ export default defineTool({
           thrown_out_dollars_per_month: sum(lines, (l) => l.thrown_out_dollars_per_month),
           saves_dollars_per_month: sum(lines, (l) => l.saves_dollars_per_month ?? 0),
           biggest_item: lines[0]?.item,
+          pars_changed_since_these_figures: lines.filter((l) => l.par_changed).length || undefined,
         }))
         .sort((a, b) => b.thrown_out_dollars_per_month - a.thrown_out_dollars_per_month);
       return {

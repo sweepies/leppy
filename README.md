@@ -1,35 +1,137 @@
-# scaffold
+# Leppy
 
-This is an [eve](https://eve.dev) agent bootstrapped with [`eve init`](https://eve.dev/docs/reference/cli#eve-init).
+Leppy is an AI agent for large retail chains that everyone in the chain reaches
+by text message. It connects the levels of the chain to each other and to the
+systems they are stuck with: the old database in the back office and the paper
+on the clipboard.
 
-## Getting started
+Built for the Keiki Agent Building Competition (Vancouver, December 2026) on
+[Vercel Eve](https://eve.dev) and [Keiki](https://onkeiki.com).
 
-First, run the development server:
+## The problem
 
-```bash
-eve dev
+Tools built for small shops assume one owner who sees everything. A chain has
+the opposite problem. It has plenty of data and plenty of policy, and no way
+to get either to the right person at the right moment.
+
+- A regional manager's decision passes through an email, a store manager and
+  a corkboard before it reaches the person who acts on it. Nothing comes back
+  up except the monthly numbers.
+- Department managers spend hours in the back office, on software straight
+  out of 1999, loading the numbers they need. That is time away from the
+  floor and from customers.
+- The paperwork that explains the data sits on a clipboard.
+- Policies live in binders. Head office never learns whether a change landed
+  or where it was unclear.
+
+## What Leppy does
+
+Leppy is one text thread per person. There is no app, no login and no
+migration. It adapts to the backend the company already has: it reads the
+legacy database as it is, read-only, and it reads paper from a photo. The
+numbers a manager used to dig for arrive in seconds, so teams can spend their
+time on the customer.
+
+The demo chain is the fictional **FreshyMart**: 12 stores in 3 regions around
+Vancouver, with a produce and a deli department. Each person who texts in is
+dealt a job:
+
+| Job | Looks after |
+|---|---|
+| Department manager | Produce or deli at one store |
+| Store manager | Both departments at one store; the escalation point |
+| Regional manager | One department across a region's stores |
+
+Most of what Leppy does involves a second person.
+
+| Area | What happens |
+|---|---|
+| Morning briefing | Yesterday's sales, waste and today's deliveries for your job, from the legacy database |
+| Vendor credit claims | A manager reports a bad delivery in plain words. Leppy files the claim against the right invoice and purchase order. The regional manager for that department is texted, with the note that other stores reported the same thing, and approves with "yes". Accounts Payable gets the filled form |
+| Paper | A photo of a par sheet or an invoice is read and saved. The same sheet sent twice is recognised, and a changed number is confirmed before it replaces anything |
+| Pars | Leppy compares what the deli makes with what it sells. The department manager owns the par. A regional manager can only ask for a change, and an unanswered request goes to the store manager |
+| Missing product | Product that was made, not sold and not recorded as waste |
+| Stock between stores | "Who can spare romaine?" finds a store with spare cases and asks its manager |
+| Stock between departments | The deli can ask produce at the same store for product |
+| Competitor prices | A price spotted at a competitor goes to the regional manager with the margin worked out. A match comes back down as a shelf-tag task |
+| Instructions | An instruction or a recall goes down the chain, restated by Leppy. The sender can ask who has done it |
+| Watches | "Tell me if italian subs sell out three days in a row" becomes a standing check that texts you when it trips |
+| Reminders | "Remind me before the truck gets here" |
+| Policies | Answers from the handbook with the section cited. A policy change is announced, acknowledged and followed by one check question. Head office sees what people are asking |
+| Store know-how | A tip left by whoever had the job before you |
+
+## Where a person decides
+
+- A claim goes nowhere until the regional manager for that department approves it.
+- Numbers already saved from a par sheet are never overwritten without the
+  manager confirming.
+- A regional manager cannot change a store's par.
+- A price match is the regional manager's decision.
+- An instruction is restated by Leppy, never forwarded, and only store
+  business goes down the chain.
+
+## How it is built
+
+```
+iMessage ── Keiki ── Eve agent on Vercel ──┬── Leppy's own Postgres (state)
+                                           ├── the chain's legacy Postgres (read-only)
+                                           └── a vision model for photos
+Cloudflare Worker (every minute) ── /tick ── watches, reminders, escalations
 ```
 
-The development TUI opens an interactive session where you can send messages to your agent.
+- **Agent**: `agent/` is an Eve agent. Each tool is one file in `agent/tools/`.
+  Hooks in `agent/hooks/` run before the model: they deliver messages from
+  other people word for word, cap turns per person, and unlock the game
+  master.
+- **Identity**: the sender's phone number decides who they are. Every tool
+  checks in code what that person may see and change. The model is never
+  trusted with scope.
+- **Legacy data**: `db/legacy_schema.sql` mocks an Oracle-style system with
+  cryptic table names and numeric dates. Leppy reaches it through a read-only
+  role with a five-second limit. Free-form questions go through a guard in
+  `agent/lib/legacy-data.ts` that limits a query to the asker's own stores.
+  Queries that work can be saved and reused.
+- **Messages to other people**: `agent/lib/notify.ts` is the only path. It
+  refuses duplicates, respects Keiki's limit of three texts between a person's
+  replies, and keeps what it could not send for their next message.
+- **Repeats**: every tool that writes is safe to call twice and says so when
+  it sees the same thing again.
+- **Photos**: read by a separate vision model, with HEIC converted first. The
+  person gets "Got your photo" within a few seconds while it reads.
 
-Start by editing `agent/instructions.md` to define the agent's identity, purpose, tone, and response guidelines. Configure its model and runtime behavior in `agent/agent.ts`.
+## Run it yourself
 
-Add capabilities under `agent/`, including tools, connections, channels, skills, subagents, and schedules. eve reloads your changes as you work.
+You need [mise](https://mise.jdx.dev), a Vercel account with AI Gateway, two
+Postgres databases and a Keiki agent.
 
-## Learn more
+1. `mise install`, then `pnpm install`.
+2. Replace the encrypted values in `fnox.toml` with your own. They are
+   encrypted to the author's key and are of no use to anyone else. The names
+   are `VERCEL_TOKEN`, `KEIKI_API_KEY`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
+   `LEGACY_DATABASE_URL` and `LEPPY_GM_PASSPHRASE`.
+3. `mise run db:setup` creates and seeds both databases.
+4. `mise run deploy` deploys to Vercel. Point your Keiki agent's dispatch URL
+   at `/keiki/v1/dispatch` on the deployment.
+5. `mise run clock:deploy` deploys the Cloudflare Worker that calls `/tick`.
 
-To learn more about eve, explore these resources:
+Useful while working:
 
-- [eve documentation](https://eve.dev/docs) — learn about eve's features and authoring APIs.
-- [Build an Agent tutorial](https://eve.dev/docs/tutorial/first-agent) — build and deploy an agent step by step.
-- [eve on GitHub](https://github.com/vercel/eve) — view the source and contribute.
+| Command | What it does |
+|---|---|
+| `mise run check` | Typecheck |
+| `mise run tool -- <tool> '<json>' --as <phone>` | Run one tool as any person against the databases |
+| `mise run rehearse` | Run the demo's main paths end to end |
 
-## Deploy on Vercel
+## Layout
 
-Deploy your agent to [Vercel](https://vercel.com) from the project root:
+| Path | Contents |
+|---|---|
+| `agent/` | The agent: instructions, tools, hooks, web routes, shared code in `lib/` |
+| `db/` | Schemas and seed data for both databases |
+| `policies/` | FreshyMart's handbook |
+| `assets/`, `docs/` | Sample paperwork, the claim form, the join card |
+| `scripts/` | Database setup, the tool runner, the rehearsal |
+| `clock-worker/` | The Cloudflare Worker that ticks the clock |
 
-```bash
-eve deploy
-```
-
-`eve deploy` links a Vercel project if needed and deploys the agent to production. See the [eve deployment documentation](https://eve.dev/docs/guides/deployment/vercel) for authentication, environment variables, and deployment options.
+FreshyMart, its stores, its vendors, its policies and every number in this
+repository are invented.

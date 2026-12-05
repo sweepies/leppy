@@ -516,10 +516,70 @@ export function prettyItem(desc: string): string {
 export const PAR_RULE =
   "Suggested par is the 80th percentile of daily demand over the window: enough for 4 days in 5. On a day the item sold out, demand was at least what was made, so if it sold out on more than 1 day in 5 the real demand cannot be seen; then the suggestion is what was made plus 15%, to be checked again after a week.";
 
+// ---------------------------------------------------------------------------
+// The par in force. A store's deli manager changes a par in Leppy
+// (store_pars, latest row wins); until they do, the par is the one printed on
+// the store's production sheets. Everything that states a par reads it here.
+// ---------------------------------------------------------------------------
+
+export interface ParInForce {
+  par: number;
+  set_by: string | null;
+  /** The setter's job at the time, in words: "deli manager at store 14". */
+  set_as: string;
+  stepped_in: boolean;
+  age_s: number;
+  /** The Vancouver date of the change. A change takes effect the next morning. */
+  set_on: string;
+}
+
+/** The latest par each store has set for each item, keyed "store:item". Items a store never changed have no entry. */
+export async function currentPars(orgId: string, stores: number[]): Promise<Map<string, ParInForce>> {
+  const rows = await leppy(
+    `select distinct on (str_nbr, itm_nbr) str_nbr, itm_nbr, par_qty, set_by, set_as, stepped_in, extract(epoch from now() - set_at)::int as age_s,
+            (set_at at time zone 'America/Vancouver')::date::text as set_on
+     from store_pars where org_id = $1 and str_nbr = any($2::int[]) order by str_nbr, itm_nbr, set_at desc`,
+    [orgId, stores],
+  );
+  return new Map(rows.map((r) => [`${r.str_nbr}:${r.itm_nbr}`, { par: Number(r.par_qty), set_by: r.set_by === null ? null : String(r.set_by), set_as: String(r.set_as), stepped_in: r.stepped_in, age_s: Number(r.age_s), set_on: String(r.set_on) }]));
+}
+
+/** "today", "yesterday" or "on Dec 3", against the story's today. */
+function dayWords(date: string): string {
+  if (date >= storyDay().date) return "today";
+  if (date === storyDay(-1).date) return "yesterday";
+  return `on ${new Date(`${date}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" })}`;
+}
+
+export interface ParChange {
+  from: number;
+  to: number;
+  /** One sentence for the reader: who changed it, when, and which of the figures it has reached yet. */
+  sentence: string;
+}
+
+/**
+ * A par the store changed away from the one its figures were made under.
+ * `logged` is the par on the latest production sheet in `days`. Null when the
+ * store never changed it, or the sheets already carry the new par.
+ */
+export function parChange(set: ParInForce | undefined, logged: number, days: DeliDay[], viewerId?: string): ParChange | null {
+  if (!set || set.par === logged) return null;
+  const who = viewerId && set.set_by === viewerId ? "You" : set.set_by === null ? "The store" : `The ${set.set_as.split(" at ")[0]}`;
+  const since = new Set(days.filter((d) => d.date > set.set_on).map((d) => d.date)).size;
+  const figures = since === 0 ? "the made, sold and thrown-out figures are all from before the change" : `only the last ${since} ${since === 1 ? "day" : "days"} of figures are since the change`;
+  return { from: logged, to: set.par, sentence: `${who} changed this par from ${logged} to ${set.par} ${dayWords(set.set_on)}; ${figures}.` };
+}
+
 export interface ParLine {
   itm_nbr: number;
   item: string;
+  /** The par in force: what the store has set, or the printed par when it has set none. */
   par: number;
+  /** Present only when the store changed the par after the figures were made: say this before anything else about the item. */
+  par_changed?: string;
+  /** The par the figures were made under, when par_changed is present. */
+  par_before_change?: number;
   days: number;
   avg_made: number;
   avg_sold: number;
@@ -528,16 +588,24 @@ export interface ParLine {
   thrown_out_dollars_per_day: number;
   thrown_out_dollars_per_month: number;
   suggested_par: number;
+  /** Suggested par minus the par in force. */
   change: number;
   saves_dollars_per_month: number | null;
   why: string;
 }
 
-/** Par advice for one store's item from its days in the window. */
-export function parLine(item: DeliItem | undefined, days: DeliDay[]): ParLine {
+/**
+ * Par advice for one store's item from its days in the window. The history
+ * is what happened under the par on the sheets; the suggestion is compared
+ * with the par in force, so a change the store has just made is not suggested
+ * to it again.
+ */
+export function parLine(item: DeliItem | undefined, days: DeliDay[], set?: ParInForce, viewerId?: string): ParLine {
   const n = days.length;
   const sum = (f: (d: DeliDay) => number) => days.reduce((a, d) => a + f(d), 0);
   const latest = days.reduce((a, d) => (d.date > a.date ? d : a));
+  const changed = parChange(set, latest.par, days, viewerId);
+  const par = set?.par ?? latest.par;
   const soldOut = days.filter((d) => d.thrown === 0 && d.sold >= d.made);
   // Demand seen each day. On a sold-out day it is a floor, not the real figure.
   const demand = days.map((d) => (d.thrown === 0 && d.sold >= d.made ? d.made : d.sold)).sort((a, b) => a - b);
@@ -546,20 +614,28 @@ export function parLine(item: DeliItem | undefined, days: DeliDay[]): ParLine {
   const suggested = hidden ? Math.ceil(Math.max(p80, sum((d) => d.made) / n) * 1.15) : Math.round(p80);
   const perDay = sum((d) => d.thrown_amt) / n;
   const unitCost = item?.unit_cost ?? 0;
-  // What would have been thrown out at the suggested par, on the days demand was visible.
-  const thrownAtSuggested = sum((d) => Math.max(0, suggested - d.sold)) * unitCost;
-  const saves = !hidden && suggested < latest.par ? round(((sum((d) => d.thrown_amt) - thrownAtSuggested) / n) * 30) : null;
+  // What would have been thrown out at a given par, on the days demand was visible.
+  const thrownAt = (p: number) => sum((d) => Math.max(0, p - d.sold)) * unitCost;
+  // Against what really was thrown out, or after a change against what the new par would have thrown out.
+  const saves = !hidden && suggested < par ? round((((changed ? thrownAt(par) : sum((d) => d.thrown_amt)) - thrownAt(suggested)) / n) * 30) : null;
+  const newPar = changed ? "the new par" : "a par";
   const why = hidden
-    ? `Sold out ${soldOut.length} of ${n} days, so customers wanted more than the ${round(sum((d) => d.made) / n)} made. Raise it and check again in a week.`
-    : suggested < latest.par
-      ? `Demand reached ${suggested} or less on 4 days in 5, against a par of ${latest.par}.`
-      : suggested > latest.par
-        ? `Demand passed the par of ${latest.par} on more than 1 day in 5.`
-        : "Par matches demand.";
+    ? changed && par >= suggested
+      ? `It sold out ${soldOut.length} of ${n} days under the old par of ${changed.from}; the new par of ${par} makes room for that. Check again in a week.`
+      : `Sold out ${soldOut.length} of ${n} days, so customers wanted more than the ${round(sum((d) => d.made) / n)} made. Raise it and check again in a week.`
+    : suggested < par
+      ? `Demand reached ${suggested} or less on 4 days in 5, against ${newPar} of ${par}.`
+      : suggested > par
+        ? `Demand passed ${changed ? "the new" : "the"} par of ${par} on more than 1 day in 5.`
+        : changed
+          ? `The new par of ${par} matches demand. Nothing more to change.`
+          : "Par matches demand.";
   return {
     itm_nbr: latest.itm_nbr,
     item: item?.name ?? String(latest.itm_nbr),
-    par: latest.par,
+    par,
+    par_changed: changed?.sentence,
+    par_before_change: changed?.from,
     days: n,
     avg_made: round(sum((d) => d.made) / n, 1),
     avg_sold: round(sum((d) => d.sold) / n, 1),
@@ -568,17 +644,21 @@ export function parLine(item: DeliItem | undefined, days: DeliDay[]): ParLine {
     thrown_out_dollars_per_day: round(perDay, 2),
     thrown_out_dollars_per_month: round(perDay * 30),
     suggested_par: suggested,
-    change: suggested - latest.par,
+    change: suggested - par,
     saves_dollars_per_month: saves,
     why,
   };
 }
 
-/** Par advice for every deli item at each of the given stores, over the 28 days ending yesterday. */
-export async function parReport(orgId: string, stores: number[]): Promise<{ window: { from: string; to: string }; byStore: Map<number, ParLine[]> }> {
+/**
+ * Par advice for every deli item at each of the given stores, over the 28
+ * days ending yesterday, against the pars in force. `viewerId` is the person
+ * reading it, so a change they made themselves reads as "You changed".
+ */
+export async function parReport(orgId: string, stores: number[], viewerId?: string): Promise<{ window: { from: string; to: string }; byStore: Map<number, ParLine[]>; set: Map<string, ParInForce> }> {
   const from = storyDay(-28);
   const to = storyDay(-1);
-  const { days, items } = await deliDays(orgId, stores, from, to);
+  const [{ days, items }, set] = await Promise.all([deliDays(orgId, stores, from, to), currentPars(orgId, stores)]);
   const groups = new Map<string, DeliDay[]>();
   for (const d of days) {
     const k = `${d.str_nbr}:${d.itm_nbr}`;
@@ -586,20 +666,20 @@ export async function parReport(orgId: string, stores: number[]): Promise<{ wind
     groups.get(k)!.push(d);
   }
   const byStore = new Map<number, ParLine[]>();
-  for (const g of groups.values()) {
+  for (const [k, g] of groups) {
     const store = g[0]!.str_nbr;
     if (!byStore.has(store)) byStore.set(store, []);
-    byStore.get(store)!.push(parLine(items.get(g[0]!.itm_nbr), g));
+    byStore.get(store)!.push(parLine(items.get(g[0]!.itm_nbr), g, set.get(k), viewerId));
   }
   for (const lines of byStore.values()) lines.sort((a, b) => b.thrown_out_dollars_per_month - a.thrown_out_dollars_per_month);
-  return { window: { from: from.date, to: to.date }, byStore };
+  return { window: { from: from.date, to: to.date }, byStore, set };
 }
 
 export const SANDWICH_ITEMS = [20001001, 20001002, 20001003];
 
 /** Sandwiches thrown out as a share of sandwiches made over the 7 days ending yesterday, and the item behind most of it. */
-export async function sandwichWaste(orgId: string, stores: number[]) {
-  const { days, items } = await deliDays(orgId, stores, storyDay(-7), storyDay(-1), SANDWICH_ITEMS);
+export async function sandwichWaste(orgId: string, stores: number[], viewerId?: string) {
+  const [{ days, items }, set] = await Promise.all([deliDays(orgId, stores, storyDay(-7), storyDay(-1), SANDWICH_ITEMS), currentPars(orgId, stores)]);
   if (!days.length) return null;
   const made = days.reduce((a, d) => a + d.made, 0);
   const thrown = days.reduce((a, d) => a + d.thrown, 0);
@@ -613,6 +693,11 @@ export async function sandwichWaste(orgId: string, stores: number[]) {
     perItem.set(d.itm_nbr, p);
   }
   const [worstItem, worst] = [...perItem.entries()].sort((a, b) => b[1].thrown - a[1].thrown)[0]!;
+  // For one store, the par in force for that item and whether the store has changed it since these figures.
+  const worstDays = stores.length === 1 ? days.filter((d) => d.itm_nbr === worstItem) : [];
+  const logged = worstDays.length ? worstDays.reduce((a, d) => (d.date > a.date ? d : a)).par : null;
+  const inForce = set.get(`${stores[0]}:${worstItem}`);
+  const changed = logged === null ? null : parChange(inForce, logged, worstDays, viewerId);
   return {
     made,
     thrown_out: thrown,
@@ -628,6 +713,8 @@ export async function sandwichWaste(orgId: string, stores: number[]) {
             thrown_out_pct_of_made: worst.made ? round((100 * worst.thrown) / worst.made, 1) : null,
             share_of_all_thrown_out_pct: round((100 * worst.thrown) / thrown),
             thrown_out_dollars: round(worst.dollars),
+            par: logged === null ? undefined : (inForce?.par ?? logged),
+            par_changed: changed?.sentence,
           }
         : null,
   };

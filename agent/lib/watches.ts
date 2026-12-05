@@ -1,5 +1,5 @@
 import { legacy, leppy, leppyTx, storyToday } from "./db";
-import { storeName } from "./claims";
+import { allStores, list, storeName } from "./claims";
 import { NotAllowed, describeRole, type User } from "./identity";
 import { deliDays, prettyItem, scopeOf, storeInScope, storyDay, type Scope } from "./legacy-data";
 
@@ -43,6 +43,11 @@ const problem = (text: string, extra: Record<string, unknown> = {}): Problem => 
 
 const round = (n: number, places = 0) => Math.round(n * 10 ** places) / 10 ** places;
 const money = (n: number) => `$${n.toFixed(2)}`;
+/** Dollars as a person texts them: "$82", "$1,240", "$7.50". */
+const usd = (n: number) => (Number.isInteger(n) || n >= 20 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(2)}`);
+/** An amount next to the limit it is judged against: cents are kept when rounding would make the two look equal. */
+const usdAgainst = (n: number, limit: number) => (usd(n) === usd(limit) && n !== limit ? `$${n.toFixed(2)}` : usd(n));
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const deptWord = (d: string) => (d === "PRD" ? "produce" : d === "DLI" ? "deli" : "store");
 
 // ---------------------------------------------------------------------------
@@ -179,17 +184,68 @@ async function buildParams(user: User, scope: Scope, input: WatchInput): Promise
 /** What a check found at one store as of one day, or null when there is no data to judge by. */
 interface Finding {
   triggered: boolean;
-  /** A clause that reads after the store: "sold out 5 days in a row". */
-  text: string;
+  /** The figure the check judges: days sold out in a row, dollars thrown out, percent change. */
+  n: number;
+  /** The figure it is set against, where there is one: a typical week's dollars, last year's sales. */
+  against?: number;
+  /** The day's dollars or units behind a percent, for the sentence. */
+  amount?: number;
+  made?: number;
+  sold?: number;
+  thrown?: number;
 }
 type CheckAt = (store: number, offset: number) => Finding | null;
 
+/** One store's finding, with the store's name as people say it. */
+interface Seen {
+  name: string;
+  f: Finding;
+}
+
 interface Loaded {
   stores: { number: number; name: string }[];
-  /** What is being watched, for sentences: "italian sub sandwich", "produce sales". */
+  /** Whether sentences name the store. Only a regional manager, who has several, needs it named. */
+  named: boolean;
+  /** What is being watched, for the no-figures sentence: "italian subs", "produce sales". */
   subject: string;
   at: CheckAt;
+  /**
+   * The one sentence texted to the owner. `seen` is the stores that tripped
+   * when `hit` is true, and otherwise every store with figures.
+   */
+  say: (seen: Seen[], hit: boolean) => string;
 }
+
+// Produce the legacy item file names noun first ("TOMATO ROMA"), and that is counted rather than weighed out.
+const COUNTED_PRODUCE = new Set(["apple", "avocado", "banana", "lemon", "lime", "orange", "pepper", "potato", "strawberry", "tomato"]);
+
+const pluralWord = (w: string) => (/s$/.test(w) ? w : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(ch|sh|x)$/.test(w) || w === "tomato" || w === "potato" ? `${w}es` : `${w}s`);
+
+/**
+ * An item as it is said in a sentence, without its pack size. Deli items are
+ * counted, so they are plural ("italian subs", "california rolls", "large
+ * sandwich platters"). Produce is plural where it is counted, with the
+ * variety first ("roma tomatoes", "strawberries"), and otherwise as it is
+ * ("romaine hearts", "iceberg lettuce").
+ */
+function itemWords(item: Item): string {
+  const name = item.name.replace(/\s+\d+\s?(pc|ct|lb|oz|pk)$/, "");
+  const parts = name.split(" ");
+  if (item.dept_cd !== "DLI") {
+    if (!COUNTED_PRODUCE.has(parts[0]!)) return name;
+    return [...parts.slice(1), pluralWord(parts[0]!)].join(" ");
+  }
+  const said = name.replace(/ sub sandwich$/, " sub").replace(/^(.*) large$/, "large $1").split(" ");
+  return [...said.slice(0, -1), pluralWord(said[said.length - 1]!)].join(" ");
+}
+
+/** " at Point Grey, Kerrisdale and Marpole", or nothing for someone with one store of their own. */
+const atStores = (named: boolean, seen: Seen[]) => (named ? ` at ${list(seen.map((x) => x.name))}` : "");
+const storeCount = (n: number) => `${n} ${n === 1 ? "store" : "stores"}`;
+/** "down 12% on", "up 3% on" or "level with", ready for what it is compared with. */
+const upDown = (pct: number) => (pct < 0 ? `down ${-pct}% on` : pct > 0 ? `up ${pct}% on` : "level with");
+/** "more than 10% down", or plain "down" for a watch set at any fall at all. */
+const moreThanDown = (percent: number) => (percent > 0 ? `more than ${percent}% down` : "down");
 
 const ymd = (offset: number) => storyDay(offset).yyyymmdd;
 
@@ -198,7 +254,7 @@ async function watchStores(user: User, params: Record<string, any>): Promise<{ s
   const scope = await scopeOf(user);
   if (params.str_nbr === null || params.str_nbr === undefined) return { scope, stores: scope.stores };
   const store = scope.stores.find((s) => s.number === Number(params.str_nbr));
-  if (!store) return { unavailable: `It watches store ${params.str_nbr}, which they cannot see in their current role.` };
+  if (!store) return { unavailable: `It watches ${(await allStores()).get(Number(params.str_nbr))?.name ?? "a store"}, which they cannot see in their current role.` };
   return { scope, stores: [store] };
 }
 
@@ -232,6 +288,7 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
   const where = await watchStores(user, params);
   if ("unavailable" in where) return where;
   const stores = where.stores;
+  const named = where.scope.level === "region";
   const numbers = stores.map((s) => s.number);
 
   if (kind === "dept_sales_below_last_year") {
@@ -244,14 +301,25 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
       [numbers, ymd(-REPLAY_DAYS), ymd(-1), dept],
     );
     const by = new Map(rows.map((r) => [`${Number(r.str_nbr)}:${Number(r.bus_dt)}`, { sales: Number(r.sales), ly: Number(r.last_year) }]));
+    const sales = `${capital(deptWord(dept))} sales`;
     return {
       stores,
+      named,
       subject: `${deptWord(dept)} sales`,
       at: (store, offset) => {
         const d = by.get(`${store}:${ymd(offset)}`);
         if (!d || !d.ly) return null;
         const change = round((100 * (d.sales - d.ly)) / d.ly, 1);
-        return { triggered: change < -percent, text: `${deptWord(dept)} sales were $${round(d.sales)} against $${round(d.ly)} the same day last year, ${change < 0 ? `down ${-change}%` : `up ${change}%`}` };
+        return { triggered: change < -percent, n: change, amount: d.sales, against: d.ly };
+      },
+      say: (seen, hit) => {
+        if (seen.length === 1) {
+          const f = seen[0]!.f;
+          return `${sales}${atStores(named, seen)} were ${usd(round(f.amount!))} yesterday, ${upDown(f.n)} the same day last year (${usd(round(f.against!))}).`;
+        }
+        const worst = [...seen].sort((a, b) => a.f.n - b.f.n);
+        if (hit) return `${sales} yesterday were ${moreThanDown(percent)} on last year at ${storeCount(seen.length)}: ${list(worst.map((x) => `${x.name} down ${-x.f.n}%`))}.`;
+        return `${sales} yesterday were not ${moreThanDown(percent)} on last year at any of your ${storeCount(seen.length)}; the weakest was ${worst[0]!.name}, ${upDown(worst[0]!.f.n).replace(/ (on|with)$/, "")}.`;
       },
     };
   }
@@ -259,17 +327,22 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
   const item = await itemOf(Number(params.itm_nbr));
   if (!item) return { unavailable: `Item ${params.itm_nbr} is no longer in the item list.` };
   if (user.dept_cd && item.dept_cd !== user.dept_cd) return { unavailable: `It watches ${item.name}, a ${deptWord(item.dept_cd)} item, which is outside their department in their current role.` };
+  const items = itemWords(item);
 
   if (kind === "sold_out_streak") {
     const need = Number(params.days);
     const back = REPLAY_DAYS + 14;
     const { days } = await deliDays(user.org_id, numbers, storyDay(-back), storyDay(-1), [item.itm_nbr]);
     const by = new Map(days.map((d) => [`${d.str_nbr}:${d.date}`, d]));
+    // A run that reaches the start of the figures is said as weeks: it is at least that long.
+    const run = (n: number) => (n >= back ? "every day for the last four weeks" : n === 1 ? "yesterday" : `${n} days in a row`);
     return {
       stores,
-      subject: item.name,
+      named,
+      subject: items,
       at: (store, offset) => {
-        if (!by.has(`${store}:${storyDay(offset).date}`)) return null;
+        const last = by.get(`${store}:${storyDay(offset).date}`);
+        if (!last) return null;
         // Sold out: everything made was sold and none was logged as thrown out.
         let streak = 0;
         for (let o = offset; o >= -back; o--) {
@@ -277,11 +350,23 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
           if (!d || d.made <= 0 || d.thrown > 0 || d.sold < d.made) break;
           streak++;
         }
-        const last = by.get(`${store}:${storyDay(offset).date}`)!;
-        return {
-          triggered: streak >= need,
-          text: streak > 0 ? `${item.name} sold out ${streak === 1 ? "1 day" : `${streak}${streak >= back + offset + 1 ? " or more" : ""} days in a row`} (made ${last.made}, sold ${last.sold} the last day)` : `${item.name} did not sell out the last day (made ${last.made}, sold ${last.sold}, ${last.thrown} thrown out)`,
-        };
+        return { triggered: streak >= need, n: streak, made: last.made, sold: last.sold, thrown: last.thrown };
+      },
+      say: (seen, hit) => {
+        const longest = [...seen].sort((a, b) => b.f.n - a.f.n);
+        const top = longest[0]!;
+        if (hit) {
+          // The same run everywhere reads as one clause; different runs are given store by store, longest first.
+          if (longest.every((x) => x.f.n === top.f.n || (x.f.n >= back && top.f.n >= back))) return `${capital(items)} ${top.f.n === 1 ? "sold out" : "have sold out"} ${run(top.f.n)}${atStores(named, seen)}.`;
+          return `${capital(items)} have sold out ${list(longest.map((x, i) => `${x.f.n >= back ? `${back} or more` : x.f.n}${i === 0 ? " days in a row" : ""} at ${x.name}`))}.`;
+        }
+        if (seen.length === 1) {
+          const f = top.f;
+          if (f.n > 0) return `${capital(items)} ${f.n === 1 ? "sold out" : "have sold out"} ${run(f.n)}${atStores(named, seen)}, short of the ${need} in a row you asked about.`;
+          return `${capital(items)} did not sell out yesterday${atStores(named, seen)}: ${f.made} made, ${f.sold} sold, ${f.thrown} thrown out.`;
+        }
+        if (need === 1) return `${capital(items)} did not sell out yesterday at any of your ${storeCount(seen.length)}.`;
+        return `${capital(items)} have not sold out ${need} days in a row at any of your ${storeCount(seen.length)}${top.f.n > 0 ? `; the longest run is ${top.f.n} at ${top.name}` : ""}.`;
       },
     };
   }
@@ -290,13 +375,25 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
     const days = Number(params.days);
     const limit = Number(params.dollars);
     const sumOver = await thrownOut(numbers, item.itm_nbr, REPLAY_DAYS + days);
+    const period = days === 1 ? "yesterday" : days === 7 ? "in the last week" : `in the last ${days} days`;
     return {
       stores,
-      subject: `${item.name} thrown out`,
+      named,
+      subject: `${items} thrown out`,
       at: (store, offset) => {
         const { total, covered } = sumOver(store, offset, days);
         if (!covered) return null;
-        return { triggered: total > limit, text: `${money(total)} of ${item.name} thrown out ${days === 1 ? "that day" : `over the last ${days} days`}, ${total > limit ? "over" : "under"} the ${money(limit)} limit` };
+        return { triggered: total > limit, n: total };
+      },
+      say: (seen, hit) => {
+        const most = [...seen].sort((a, b) => b.f.n - a.f.n);
+        if (seen.length === 1) {
+          const n = most[0]!.f.n;
+          if (n <= 0) return `No ${items} thrown out${atStores(named, seen)} ${period}.`;
+          return `${usdAgainst(n, limit)} of ${items} was thrown out${atStores(named, seen)} ${period}, ${hit ? "over" : "under"} your ${usd(limit)} limit.`;
+        }
+        if (hit) return `More than ${usd(limit)} of ${items} was thrown out ${period} at ${storeCount(seen.length)}: ${list(most.map((x) => `${x.name} ${usdAgainst(x.f.n, limit)}`))}.`;
+        return `${capital(items)} thrown out ${period} stayed under your ${usd(limit)} limit at all ${storeCount(seen.length)}; the most was ${usdAgainst(most[0]!.f.n, limit)} at ${most[0]!.name}.`;
       },
     };
   }
@@ -306,16 +403,29 @@ async function load(user: User, kind: WatchKind, params: Record<string, any>): P
   const sumOver = await thrownOut(numbers, item.itm_nbr, REPLAY_DAYS + 28);
   return {
     stores,
-    subject: `${item.name} thrown out`,
+    named,
+    subject: `${items} thrown out`,
     at: (store, offset) => {
       const recent = sumOver(store, offset, 7);
       const before = sumOver(store, offset - 7, 21);
       // Less than a week of earlier figures is too little to compare against.
       if (recent.covered < 7 || before.covered < 7) return null;
       const typical = (before.total / before.covered) * 7;
-      if (typical <= 0) return { triggered: recent.total > 0, text: `${money(recent.total)} of ${item.name} thrown out over the last 7 days, against none in the weeks before` };
-      const change = round((100 * (recent.total - typical)) / typical);
-      return { triggered: change > percent, text: `${money(recent.total)} of ${item.name} thrown out over the last 7 days against ${money(typical)} in a typical week before that, ${change >= 0 ? `up ${change}%` : `down ${-change}%`}` };
+      // With nothing thrown out before, any amount now is a rise with no percent to give.
+      if (typical <= 0) return { triggered: recent.total > 0, n: recent.total > 0 ? Infinity : 0, amount: recent.total, against: 0 };
+      return { triggered: round((100 * (recent.total - typical)) / typical) > percent, n: round((100 * (recent.total - typical)) / typical), amount: recent.total, against: typical };
+    },
+    say: (seen, hit) => {
+      const most = [...seen].sort((a, b) => b.f.n - a.f.n);
+      const rise = (f: Finding) => (f.n === Infinity ? "from nothing" : `up ${f.n}%`);
+      if (seen.length === 1) {
+        const f = most[0]!.f;
+        if (f.amount! <= 0) return `No ${items} thrown out${atStores(named, seen)} in the last week.`;
+        const against = f.n === Infinity ? "against none in the weeks before" : `${upDown(f.n)} a typical week (${usd(f.against!)})`;
+        return `${usd(f.amount!)} of ${items} was thrown out${atStores(named, seen)} in the last week, ${against}.`;
+      }
+      if (hit) return `${capital(storeCount(seen.length))} threw out over ${percent}% more ${items} than in a typical week: ${list(most.map((x) => `${x.name} ${rise(x.f)} (${usd(x.f.amount!)})`))}.`;
+      return `No store threw out over ${percent}% more ${items} than in a typical week${most[0]!.f.n > 0 ? `; the biggest rise was ${most[0]!.f.n}% at ${most[0]!.name}` : "; every store is level or down"}.`;
     },
   };
 }
@@ -324,7 +434,7 @@ export interface WatchState {
   /** False when the watch cannot be checked in the person's current role. */
   available: boolean;
   triggering: boolean;
-  /** One sentence on where it stands as of yesterday, the last full day of figures. */
+  /** One sentence on where it stands as of yesterday, the last full day of figures, as a colleague would text it. */
   now: string;
   /** What it would have done over the last 14 days. Only filled when asked for. */
   replay?: string;
@@ -336,15 +446,13 @@ const ago = (offset: number) => (offset === -1 ? "yesterday" : `${-offset} days 
 export async function evaluate(user: User, kind: WatchKind, params: Record<string, any>, withReplay = false): Promise<WatchState> {
   const loaded = await load(user, kind, params);
   if ("unavailable" in loaded) return { available: false, triggering: false, now: `This watch is paused. ${loaded.unavailable}` };
-  const many = loaded.stores.length > 1;
-  const named = (s: { number: number; name: string }, f: Finding) => (many ? `store ${s.number} (${storeName(s.name)}): ${f.text}` : f.text);
 
-  const findings = loaded.stores.map((s) => ({ s, f: loaded.at(s.number, -1) })).filter((x): x is { s: (typeof loaded.stores)[number]; f: Finding } => x.f !== null);
-  const hits = findings.filter((x) => x.f.triggered);
-  let now: string;
-  if (!findings.length) now = `There are no figures for ${loaded.subject} yesterday, so there is nothing to check yet.`;
-  else if (hits.length) now = `Triggering now${many ? ` at ${hits.length} of ${loaded.stores.length} stores` : ""}. As of yesterday, ${hits.map((x) => named(x.s, x.f)).join("; ")}.`;
-  else now = `Not triggering. As of yesterday, ${findings.slice(0, 4).map((x) => named(x.s, x.f)).join("; ")}.`;
+  const seen: Seen[] = loaded.stores.flatMap((s) => {
+    const f = loaded.at(s.number, -1);
+    return f ? [{ name: storeName(s.name), f }] : [];
+  });
+  const hits = seen.filter((x) => x.f.triggered);
+  const now = !seen.length ? `There are no figures for ${loaded.subject} yesterday, so there is nothing to check yet.` : hits.length ? loaded.say(hits, true) : loaded.say(seen, false);
 
   let replay: string | undefined;
   if (withReplay) {
@@ -372,7 +480,7 @@ export async function evaluate(user: User, kind: WatchKind, params: Record<strin
 
 /** A watch's numbers in words, built in code so it never depends on the label. */
 async function describe(kind: WatchKind, params: Record<string, any>): Promise<string> {
-  const where = params.str_nbr ? ` at store ${params.str_nbr}` : "";
+  const where = params.str_nbr ? ` at ${(await allStores()).get(Number(params.str_nbr))?.name ?? `store ${params.str_nbr}`}` : "";
   if (kind === "dept_sales_below_last_year") return `${deptWord(String(params.dept))} sales more than ${params.percent}% below the same day last year${where}`;
   const name = (await itemOf(Number(params.itm_nbr)))?.name ?? `item ${params.itm_nbr}`;
   if (kind === "sold_out_streak") return `${name} sells out ${params.days} ${params.days === 1 ? "day" : "days in a row"}${where}`;

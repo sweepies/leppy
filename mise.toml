@@ -61,3 +61,12 @@ run = "pnpm exec tsx scripts/rehearse.ts"
 description = "Deploy the Cloudflare Worker that calls Leppy's clock every minute"
 dir = "clock-worker"
 run = "fnox -P cloudflare exec -- wrangler deploy"
+
+[tasks."policies:build"]
+description = "Bundle the handbook in policies/*.md into agent/lib/policy-docs.ts"
+run = "node scripts/build-policies.mjs"
+
+[tasks.eval]
+description = "Run the Eve evals in evals/ against the deployed agent: mise run eval [-- <eval id>...]. LEPPY_EVAL_IDENTITY must say how to text as a test person (see evals/lib/people.ts); without it every eval skips"
+secrets = ["DATABASE_URL", "VERCEL_TOKEN"]
+run = "pnpm exec eve eval --url https://leppy-ten.vercel.app"
