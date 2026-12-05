@@ -16,6 +16,9 @@ export interface Notification {
 const ORDINARY_LIMIT = 2;
 const URGENT_LIMIT = 3;
 
+/** Added to the last text a person can be sent before they reply. */
+export const LAST_SEND_NOTE = "That's the last text I can send until you reply. Text me anything and I'll catch you up on what's waiting.";
+
 /**
  * Record a notification for a user and text it if the send budget allows.
  * A second call with the same kind and ref for the same user changes nothing,
@@ -42,7 +45,10 @@ export async function notifyUser(userId: string, n: Notification): Promise<{ rec
     [userId, u.last_seen_at],
   );
   if (Number(sent) >= (n.urgent ? URGENT_LIMIT : ORDINARY_LIMIT)) return { recorded: true, texted: false, reason: "held until they next text" };
-  const res = await sendNotice(u.phone, n.body);
+  // When this text uses up what may be sent, it says so, so the person knows
+  // that silence afterwards means "reply", not "nothing is happening".
+  const lastOne = Number(sent) + 1 >= (n.urgent ? URGENT_LIMIT : ORDINARY_LIMIT);
+  const res = await sendNotice(u.phone, lastOne ? `${n.body}\n\n${LAST_SEND_NOTE}` : n.body);
   if (!res.ok) return { recorded: true, texted: false, reason: res.detail };
   await leppy("update notifications set sent_at = now() where id = $1", [row!.id]);
   return { recorded: true, texted: true };

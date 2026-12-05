@@ -45,15 +45,32 @@ function sniff(b: Uint8Array): string | null {
   return null;
 }
 
-function loaded(bytes: Uint8Array, ref: string): ({ ok: true } & LoadedImage) | Fail {
-  if (bytes.length === 0) return { ok: false, problem: "The file is empty." };
-  if (bytes.length > MAX_IMAGE_BYTES) return { ok: false, problem: "The photo is too large to read. Ask for a smaller one." };
-  const mediaType = sniff(bytes);
-  if (!mediaType) return { ok: false, problem: "That file is not a photo I can read. Ask them to send it as a JPEG or PNG image." };
-  return { ok: true, bytes, mediaType, ref, sha: createHash("sha256").update(bytes).digest("hex") };
+/** iPhone photos are often HEIC or HEIF: an ISO media file whose brand names one of those formats. */
+function isHeic(b: Uint8Array): boolean {
+  if (b.length < 12 || String.fromCharCode(b[4]!, b[5]!, b[6]!, b[7]!) !== "ftyp") return false;
+  return ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(String.fromCharCode(b[8]!, b[9]!, b[10]!, b[11]!));
 }
 
-function sample(slug: string): ({ ok: true } & LoadedImage) | Fail {
+async function loaded(input: Uint8Array, ref: string): Promise<({ ok: true } & LoadedImage) | Fail> {
+  if (input.length === 0) return { ok: false, problem: "The file is empty." };
+  if (input.length > MAX_IMAGE_BYTES) return { ok: false, problem: "The photo is too large to read. Ask for a smaller one." };
+  let bytes = input;
+  if (isHeic(bytes)) {
+    // The reading model does not take HEIC, so it becomes a JPEG first.
+    try {
+      const { default: convert } = await import("heic-convert");
+      bytes = new Uint8Array(await convert({ buffer: bytes, format: "JPEG", quality: 0.9 }));
+    } catch {
+      return { ok: false, problem: "That photo is in a format I could not open. Ask them to send it again, or as a screenshot of the photo." };
+    }
+  }
+  const mediaType = sniff(bytes);
+  if (!mediaType) return { ok: false, problem: "That file is not a photo I can read. Ask them to send it as a JPEG or PNG image." };
+  // The fingerprint is of the photo as sent, so the same photo is recognised whatever it was converted to.
+  return { ok: true, bytes, mediaType, ref, sha: createHash("sha256").update(input).digest("hex") };
+}
+
+async function sample(slug: string): Promise<({ ok: true } & LoadedImage) | Fail> {
   const f = sampleFiles[slug];
   if (!f || !f.type.startsWith("image/")) return { ok: false, problem: `There is no sample image called ${slug}.` };
   return loaded(Buffer.from(f.base64, "base64"), `sample:${slug}`);

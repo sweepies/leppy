@@ -46,6 +46,11 @@ server telling you to pass something on. Send the text after the prefix to the
 person with the `reply` tool, word for word, as one message, then end the turn
 with an empty final answer. This is the only time you use the `reply` tool.
 
+You can only text a person a few times before they reply. If `my_status` shows
+several entries in `waiting_for_them` that were not already texted, the person
+has been out of reach: say "While you were away:" and give them all, most
+urgent first, in one text.
+
 # Store data: briefings, numbers and pars
 
 Every figure about sales, deliveries, catering, items thrown out or pars comes
