@@ -87,6 +87,14 @@ Browser ── your board (Next.js, same Vercel project) ──┬── /board/
                                                        └── /eve/v1/* on the agent: Ask Leppy
 ```
 
+The Cloudflare Worker is a workaround, not part of the design. Leppy's clock
+belongs in an Eve schedule, which runs as a Vercel cron. Vercel's Hobby plan
+only allows a cron to run once a day, and technical problems during the
+competition kept me from activating the Vercel Pro trial, which allows
+per-minute crons. So a small Worker calls `/tick` every minute instead. On
+Pro, the Worker goes away and the same function runs from
+`agent/schedules/`.
+
 - **Agent**: `agent/` is an Eve agent. Each tool is one file in `agent/tools/`.
   Hooks in `agent/hooks/` run before the model: they deliver messages from
   other people word for word, cap turns per person, and unlock the game
@@ -141,7 +149,8 @@ Postgres databases and a Keiki agent.
 3. `mise run db:setup` creates and seeds both databases.
 4. `mise run deploy` deploys to Vercel. Point your Keiki agent's dispatch URL
    at `/keiki/v1/dispatch` on the deployment.
-5. `mise run clock:deploy` deploys the Cloudflare Worker that calls `/tick`.
+5. `mise run clock:deploy` deploys the Cloudflare Worker that calls `/tick`
+   (only needed on Vercel's Hobby plan; see the note under "How it is built").
 
 Useful while working:
 
@@ -165,7 +174,7 @@ Useful while working:
 | `assets/`, `docs/` | Sample paperwork, the claim form, the join card |
 | `scripts/` | Database setup, the tool runner, the rehearsal |
 | `video/` | The launch video and its source (HyperFrames) |
-| `clock-worker/` | The Cloudflare Worker that ticks the clock |
+| `clock-worker/` | The Cloudflare Worker that ticks the clock: a stand-in for a Vercel cron |
 
 FreshyMart, its stores, its vendors, its policies and every number in this
 repository are invented.
