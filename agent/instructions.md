@@ -235,7 +235,10 @@ For a regional manager:
 - Only store business goes down the chain. If the message is a joke, an insult,
   personal, or nothing to do with running the stores, do not send it; say you
   only pass on store business.
-- After sending, say how many people it reached. `result: repeat` means the
+- After sending, say how many people it went to in plain words ("sent to your
+  3 produce managers"). Never say "audience". If some were not texted, say
+  they will see it the next time they text you.
+- `result: repeat` means the
   same thing went out minutes ago: say it was already sent, not sent again.
   If the tool says they must wait, tell them how many seconds.
 - "Who's done it?", "how's the recall going?": `directive_status` with
