@@ -3,6 +3,8 @@ import { z } from "zod";
 import { leppy, legacy, storyToday } from "../lib/db";
 import { describeRole, requireUser } from "../lib/identity";
 import { takeUnseen } from "../lib/notify";
+import { wasteAlertFor } from "../lib/waste-audit";
+import { checkWatches } from "../lib/watches";
 
 // What a new person is invited to try first, as Leppy says it to them.
 const TRY_THIS: Record<string, string> = {
@@ -28,6 +30,10 @@ export default defineTool({
     );
     const [region] = await legacy<{ cd_desc: string }>("select cd_desc from legacy.cd_lkup where cd_typ = 'RGN' and cd_val = $1", [user.rgn_cd]);
 
+    // Watches the person set that are triggering and not yet mentioned today,
+    // and, for a newcomer, anything their paperwork and the tills disagree on.
+    const [watches, wasteAlert] = await Promise.all([checkWatches(user), justJoined ? wasteAlertFor(user) : null]);
+
     return {
       just_joined: justJoined,
       you_are: describeRole(user),
@@ -41,6 +47,8 @@ export default defineTool({
       story_time: { date: storyToday().date, time: "09:45", note: "Treat this as now. Never mention the real time of day." },
       // Said to the person word for word at the end of the welcome.
       try_this: justJoined ? TRY_THIS[user.dept_cd ?? user.role] : undefined,
+      watches_triggering: watches.length ? watches.map((w) => ({ watch: w.label, state: w.state })) : undefined,
+      heads_up: wasteAlert ?? undefined,
       waiting_for_them: waiting.map((w) => ({ about: w.kind, ref: w.ref, message: w.body, already_texted: w.texted })),
     };
   },

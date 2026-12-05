@@ -1,0 +1,529 @@
+import { legacy, leppy, leppyTx, storyToday } from "./db";
+import { storeName } from "./claims";
+import { NotAllowed, describeRole, type User } from "./identity";
+import { deliDays, prettyItem, scopeOf, storeInScope, storyDay, type Scope } from "./legacy-data";
+
+// Watches: standing rules a manager sets in plain words. The model picks one
+// of a fixed set of checks and its numbers; every check is a query written
+// here, limited in code to the stores the owner may see at the time it runs.
+// Nothing runs on a timer: a watch is checked when it is created, when the
+// person lists their watches, and when checkWatches is called on their turn.
+
+export const WATCH_KINDS = ["sold_out_streak", "thrown_out_over", "thrown_out_up", "dept_sales_below_last_year"] as const;
+export type WatchKind = (typeof WATCH_KINDS)[number];
+
+export const MAX_ACTIVE = 5;
+// How far back a new watch is replayed so the person sees what it would have done.
+const REPLAY_DAYS = 14;
+
+type Dept = "PRD" | "DLI";
+
+/** The numbers of a watch as stored. Every kind writes the same keys every time, so equal watches compare equal. */
+export type WatchParams =
+  | { itm_nbr: number; days: number; str_nbr: number | null }
+  | { itm_nbr: number; dollars: number; days: number; str_nbr: number | null }
+  | { itm_nbr: number; percent: number; str_nbr: number | null }
+  | { dept: Dept | "ALL"; percent: number; str_nbr: number | null };
+
+export interface WatchRow {
+  id: string;
+  org_id: string;
+  owner_id: string;
+  kind: WatchKind;
+  params: Record<string, any>;
+  label: string;
+  created_at: Date;
+  last_checked_at: Date | null;
+  last_triggered_at: Date | null;
+  active: boolean;
+}
+
+export type Problem = { ok: false; problem: string; [k: string]: unknown };
+const problem = (text: string, extra: Record<string, unknown> = {}): Problem => ({ ok: false, problem: text, ...extra });
+
+const round = (n: number, places = 0) => Math.round(n * 10 ** places) / 10 ** places;
+const money = (n: number) => `$${n.toFixed(2)}`;
+const deptWord = (d: string) => (d === "PRD" ? "produce" : d === "DLI" ? "deli" : "store");
+
+// ---------------------------------------------------------------------------
+// Items: the person's words against the item master.
+// ---------------------------------------------------------------------------
+
+export interface Item {
+  itm_nbr: number;
+  name: string;
+  dept_cd: Dept;
+}
+
+const SKIP_WORDS = new Set(["the", "my", "our", "a", "an", "of", "all", "any", "store"]);
+
+/** Singular, lower-case form of a word, so "subs" meets "sub" and "strawberries" meets "strawberry". */
+function stem(word: string): string {
+  const w = word.toLowerCase();
+  if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && /(ch|sh|x|o)es$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+}
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !SKIP_WORDS.has(w))
+    .map(stem);
+
+/** How well a word the person used fits a word in a name: 2 for the same word, 1 for its beginning ("veg" for "veggie"), 0 otherwise. */
+const wordFit = (asked: string, own: string) => (asked === own ? 2 : asked.length >= 3 && own.startsWith(asked) ? 1 : 0);
+const wordsMatch = (asked: string, own: string) => wordFit(asked, own) > 0;
+
+export type ItemMatch = { ok: true; item: Item } | Problem;
+
+/**
+ * Find the one item a person means by a name or a number. Several candidates
+ * means the person has to choose. A department manager's words are read
+ * against their own department first.
+ */
+export async function resolveItem(text: string, ownDept?: Dept | null): Promise<ItemMatch> {
+  const rows = await legacy("select itm_nbr, itm_desc, dept_cd from legacy.itm_mstr where stat_cd = 'A' order by itm_nbr");
+  const items: Item[] = rows.map((r) => ({ itm_nbr: Number(r.itm_nbr), name: prettyItem(String(r.itm_desc)), dept_cd: String(r.dept_cd).trim() as Dept }));
+  const asked = text.trim();
+  if (/^\d{6,8}$/.test(asked)) {
+    const item = items.find((i) => i.itm_nbr === Number(asked));
+    return item ? { ok: true, item } : problem(`There is no item numbered ${asked}.`);
+  }
+  const query = words(asked);
+  if (!query.length) return problem("Say which item to watch.");
+  const scored = items.map((item) => {
+    const own = words(item.name);
+    return { item, score: query.reduce((t, q) => t + Math.max(...own.map((w) => wordFit(q, w))), 0), whole: own.length === query.length };
+  });
+  const best = Math.max(...scored.map((s) => s.score));
+  if (best === 0) return problem(`No item matches "${asked}". Ask which they mean.`, { items: items.filter((i) => !ownDept || i.dept_cd === ownDept).map((i) => i.name) });
+  let candidates = scored.filter((s) => s.score === best);
+  if (ownDept && candidates.some((c) => c.item.dept_cd === ownDept)) candidates = candidates.filter((c) => c.item.dept_cd === ownDept);
+  // "turkey club sandwich" names one item in full even though "sandwich" is also in the platter's name.
+  if (candidates.length > 1 && candidates.some((c) => c.whole && c.score === 2 * query.length)) candidates = candidates.filter((c) => c.whole);
+  if (candidates.length > 1)
+    return problem(`"${asked}" could be more than one item. Ask which one they mean, then call again with that item's number.`, { could_be: candidates.map((c) => ({ itm_nbr: c.item.itm_nbr, item: c.item.name })) });
+  return { ok: true, item: candidates[0]!.item };
+}
+
+// ---------------------------------------------------------------------------
+// Turning the model's input into a stored watch.
+// ---------------------------------------------------------------------------
+
+export interface WatchInput {
+  kind: WatchKind;
+  item?: string;
+  days?: number;
+  dollars?: number;
+  percent?: number;
+  department?: "produce" | "deli" | "all";
+  str_nbr?: number;
+  label: string;
+}
+
+/** Check the input for its kind and the person's scope, and give back the numbers to store. */
+async function buildParams(user: User, scope: Scope, input: WatchInput): Promise<{ ok: true; params: WatchParams } | Problem> {
+  // Only a regional manager names a store; everyone else is watching their own.
+  const pinned = scope.level === "region" ? storeInScope(scope, input.str_nbr) : (storeInScope(scope, input.str_nbr), null);
+
+  if (input.kind === "dept_sales_below_last_year") {
+    if (input.percent === undefined) return problem("Ask by how many percent below last year sales have to be before they hear about it.");
+    if (input.percent < 0 || input.percent > 100) return problem("The percent below last year has to be between 0 and 100.");
+    let dept: Dept | "ALL";
+    if (user.role === "dept_manager") {
+      dept = user.dept_cd as Dept;
+      const asked = input.department === "produce" ? "PRD" : input.department === "deli" ? "DLI" : null;
+      if (asked && asked !== dept) throw new NotAllowed(`This person is a ${describeRole(user)}, so they can only watch ${deptWord(dept)} sales. Their store manager can watch the other department.`);
+    } else {
+      dept = input.department === "produce" ? "PRD" : input.department === "deli" ? "DLI" : "ALL";
+    }
+    return { ok: true, params: { dept, percent: round(input.percent, 1), str_nbr: pinned } };
+  }
+
+  if (!input.item?.trim()) return problem("Ask which item to watch.");
+  const found = await resolveItem(input.item, user.role === "dept_manager" ? (user.dept_cd as Dept) : null);
+  if (!found.ok) return found;
+  const item = found.item;
+  if (user.role === "dept_manager" && item.dept_cd !== user.dept_cd)
+    throw new NotAllowed(`${item.name} is a ${deptWord(item.dept_cd)} item and this person is a ${describeRole(user)}. They can only watch items in their own department.`);
+
+  if (input.kind === "sold_out_streak") {
+    if (item.dept_cd !== "DLI")
+      return problem(`Selling out can only be watched for deli items made in store, because it compares what was made with what was sold. ${item.name} is produce, which is ordered in, not made. Offer instead to watch how much ${item.name} is thrown out.`);
+    const days = input.days ?? 3;
+    if (days < 1 || days > 14) return problem("The number of days in a row has to be between 1 and 14.");
+    return { ok: true, params: { itm_nbr: item.itm_nbr, days, str_nbr: pinned } };
+  }
+  if (input.kind === "thrown_out_over") {
+    if (input.dollars === undefined) return problem("Ask how many dollars thrown out is too much.");
+    if (input.dollars <= 0 || input.dollars > 100000) return problem("The dollar amount has to be more than 0.");
+    const days = input.days ?? 7;
+    if (days < 1 || days > 28) return problem("The number of days has to be between 1 and 28.");
+    return { ok: true, params: { itm_nbr: item.itm_nbr, dollars: round(input.dollars, 2), days, str_nbr: pinned } };
+  }
+  if (input.percent === undefined) return problem("Ask by how many percent thrown out has to go up before they hear about it.");
+  if (input.percent <= 0 || input.percent > 1000) return problem("The percent has to be between 1 and 1000.");
+  return { ok: true, params: { itm_nbr: item.itm_nbr, percent: round(input.percent, 1), str_nbr: pinned } };
+}
+
+// ---------------------------------------------------------------------------
+// The checks. Each loads what it needs once, then answers for any day.
+// ---------------------------------------------------------------------------
+
+/** What a check found at one store as of one day, or null when there is no data to judge by. */
+interface Finding {
+  triggered: boolean;
+  /** A clause that reads after the store: "sold out 5 days in a row". */
+  text: string;
+}
+type CheckAt = (store: number, offset: number) => Finding | null;
+
+interface Loaded {
+  stores: { number: number; name: string }[];
+  /** What is being watched, for sentences: "italian sub sandwich", "produce sales". */
+  subject: string;
+  at: CheckAt;
+}
+
+const ymd = (offset: number) => storyDay(offset).yyyymmdd;
+
+/** The stores a watch reads right now: the owner's scope, narrowed to a pinned store that is still inside it. */
+async function watchStores(user: User, params: Record<string, any>): Promise<{ scope: Scope; stores: { number: number; name: string }[] } | { unavailable: string }> {
+  const scope = await scopeOf(user);
+  if (params.str_nbr === null || params.str_nbr === undefined) return { scope, stores: scope.stores };
+  const store = scope.stores.find((s) => s.number === Number(params.str_nbr));
+  if (!store) return { unavailable: `It watches store ${params.str_nbr}, which they cannot see in their current role.` };
+  return { scope, stores: [store] };
+}
+
+async function itemOf(itmNbr: number): Promise<Item | undefined> {
+  const [r] = await legacy("select itm_nbr, itm_desc, dept_cd from legacy.itm_mstr where itm_nbr = $1", [itmNbr]);
+  return r ? { itm_nbr: Number(r.itm_nbr), name: prettyItem(String(r.itm_desc)), dept_cd: String(r.dept_cd).trim() as Dept } : undefined;
+}
+
+/** Dollars thrown out per store and day for one item, and the first day the store has any figures. */
+async function thrownOut(stores: number[], itmNbr: number, back: number) {
+  const [rows, firsts] = await Promise.all([
+    legacy("select str_nbr, bus_dt, sum(shrk_amt) as amt from legacy.shrk_dly where str_nbr = any($1::numeric[]) and itm_nbr = $2 and bus_dt between $3 and $4 group by 1, 2", [stores, itmNbr, ymd(-back), ymd(-1)]),
+    legacy("select str_nbr, min(bus_dt) as first from legacy.sls_dly_dtl where str_nbr = any($1::numeric[]) group by 1", [stores]),
+  ]);
+  const amt = new Map(rows.map((r) => [`${Number(r.str_nbr)}:${Number(r.bus_dt)}`, Number(r.amt)]));
+  const first = new Map(firsts.map((r) => [Number(r.str_nbr), Number(r.first)]));
+  /** Dollars over the `days` days ending at `offset`, and how many of those days the store has figures for. */
+  return (store: number, offset: number, days: number) => {
+    let total = 0;
+    let covered = 0;
+    for (let o = offset - days + 1; o <= offset; o++) {
+      const day = ymd(o);
+      if (first.has(store) && day >= first.get(store)!) covered++;
+      total += amt.get(`${store}:${day}`) ?? 0;
+    }
+    return { total, covered };
+  };
+}
+
+async function load(user: User, kind: WatchKind, params: Record<string, any>): Promise<Loaded | { unavailable: string }> {
+  const where = await watchStores(user, params);
+  if ("unavailable" in where) return where;
+  const stores = where.stores;
+  const numbers = stores.map((s) => s.number);
+
+  if (kind === "dept_sales_below_last_year") {
+    const dept = String(params.dept);
+    if (user.role === "dept_manager" && dept !== user.dept_cd) return { unavailable: `It watches ${deptWord(dept)} sales, which they cannot see in their current role.` };
+    const percent = Number(params.percent);
+    const rows = await legacy(
+      `select str_nbr, bus_dt, sum(sls_amt) as sales, sum(ly_sls_amt) as last_year from legacy.sls_dly_hdr
+       where str_nbr = any($1::numeric[]) and bus_dt between $2 and $3 and ($4 = 'ALL' or dept_cd = $4) group by 1, 2`,
+      [numbers, ymd(-REPLAY_DAYS), ymd(-1), dept],
+    );
+    const by = new Map(rows.map((r) => [`${Number(r.str_nbr)}:${Number(r.bus_dt)}`, { sales: Number(r.sales), ly: Number(r.last_year) }]));
+    return {
+      stores,
+      subject: `${deptWord(dept)} sales`,
+      at: (store, offset) => {
+        const d = by.get(`${store}:${ymd(offset)}`);
+        if (!d || !d.ly) return null;
+        const change = round((100 * (d.sales - d.ly)) / d.ly, 1);
+        return { triggered: change < -percent, text: `${deptWord(dept)} sales were $${round(d.sales)} against $${round(d.ly)} the same day last year, ${change < 0 ? `down ${-change}%` : `up ${change}%`}` };
+      },
+    };
+  }
+
+  const item = await itemOf(Number(params.itm_nbr));
+  if (!item) return { unavailable: `Item ${params.itm_nbr} is no longer in the item list.` };
+  if (user.role === "dept_manager" && item.dept_cd !== user.dept_cd) return { unavailable: `It watches ${item.name}, a ${deptWord(item.dept_cd)} item, which is outside their department in their current role.` };
+
+  if (kind === "sold_out_streak") {
+    const need = Number(params.days);
+    const back = REPLAY_DAYS + 14;
+    const { days } = await deliDays(user.org_id, numbers, storyDay(-back), storyDay(-1), [item.itm_nbr]);
+    const by = new Map(days.map((d) => [`${d.str_nbr}:${d.date}`, d]));
+    return {
+      stores,
+      subject: item.name,
+      at: (store, offset) => {
+        if (!by.has(`${store}:${storyDay(offset).date}`)) return null;
+        // Sold out: everything made was sold and none was logged as thrown out.
+        let streak = 0;
+        for (let o = offset; o >= -back; o--) {
+          const d = by.get(`${store}:${storyDay(o).date}`);
+          if (!d || d.made <= 0 || d.thrown > 0 || d.sold < d.made) break;
+          streak++;
+        }
+        const last = by.get(`${store}:${storyDay(offset).date}`)!;
+        return {
+          triggered: streak >= need,
+          text: streak > 0 ? `${item.name} sold out ${streak === 1 ? "1 day" : `${streak}${streak >= back + offset + 1 ? " or more" : ""} days in a row`} (made ${last.made}, sold ${last.sold} the last day)` : `${item.name} did not sell out the last day (made ${last.made}, sold ${last.sold}, ${last.thrown} thrown out)`,
+        };
+      },
+    };
+  }
+
+  if (kind === "thrown_out_over") {
+    const days = Number(params.days);
+    const limit = Number(params.dollars);
+    const sumOver = await thrownOut(numbers, item.itm_nbr, REPLAY_DAYS + days);
+    return {
+      stores,
+      subject: `${item.name} thrown out`,
+      at: (store, offset) => {
+        const { total, covered } = sumOver(store, offset, days);
+        if (!covered) return null;
+        return { triggered: total > limit, text: `${money(total)} of ${item.name} thrown out ${days === 1 ? "that day" : `over the last ${days} days`}, ${total > limit ? "over" : "under"} the ${money(limit)} limit` };
+      },
+    };
+  }
+
+  // thrown_out_up: the last 7 days against a typical week of the 3 weeks before.
+  const percent = Number(params.percent);
+  const sumOver = await thrownOut(numbers, item.itm_nbr, REPLAY_DAYS + 28);
+  return {
+    stores,
+    subject: `${item.name} thrown out`,
+    at: (store, offset) => {
+      const recent = sumOver(store, offset, 7);
+      const before = sumOver(store, offset - 7, 21);
+      // Less than a week of earlier figures is too little to compare against.
+      if (recent.covered < 7 || before.covered < 7) return null;
+      const typical = (before.total / before.covered) * 7;
+      if (typical <= 0) return { triggered: recent.total > 0, text: `${money(recent.total)} of ${item.name} thrown out over the last 7 days, against none in the weeks before` };
+      const change = round((100 * (recent.total - typical)) / typical);
+      return { triggered: change > percent, text: `${money(recent.total)} of ${item.name} thrown out over the last 7 days against ${money(typical)} in a typical week before that, ${change >= 0 ? `up ${change}%` : `down ${-change}%`}` };
+    },
+  };
+}
+
+export interface WatchState {
+  /** False when the watch cannot be checked in the person's current role. */
+  available: boolean;
+  triggering: boolean;
+  /** One sentence on where it stands as of yesterday, the last full day of figures. */
+  now: string;
+  /** What it would have done over the last 14 days. Only filled when asked for. */
+  replay?: string;
+}
+
+const ago = (offset: number) => (offset === -1 ? "yesterday" : `${-offset} days ago`);
+
+/** Run a watch against the figures as they stand, and optionally replay it over the last 14 days. */
+export async function evaluate(user: User, kind: WatchKind, params: Record<string, any>, withReplay = false): Promise<WatchState> {
+  const loaded = await load(user, kind, params);
+  if ("unavailable" in loaded) return { available: false, triggering: false, now: `This watch is paused. ${loaded.unavailable}` };
+  const many = loaded.stores.length > 1;
+  const named = (s: { number: number; name: string }, f: Finding) => (many ? `store ${s.number} (${storeName(s.name)}): ${f.text}` : f.text);
+
+  const findings = loaded.stores.map((s) => ({ s, f: loaded.at(s.number, -1) })).filter((x): x is { s: (typeof loaded.stores)[number]; f: Finding } => x.f !== null);
+  const hits = findings.filter((x) => x.f.triggered);
+  let now: string;
+  if (!findings.length) now = `There are no figures for ${loaded.subject} yesterday, so there is nothing to check yet.`;
+  else if (hits.length) now = `Triggering now${many ? ` at ${hits.length} of ${loaded.stores.length} stores` : ""}. As of yesterday, ${hits.map((x) => named(x.s, x.f)).join("; ")}.`;
+  else now = `Not triggering. As of yesterday, ${findings.slice(0, 4).map((x) => named(x.s, x.f)).join("; ")}.`;
+
+  let replay: string | undefined;
+  if (withReplay) {
+    let judged = 0;
+    const hitDays: number[] = [];
+    for (let o = -1; o >= -REPLAY_DAYS; o--) {
+      const day = loaded.stores.map((s) => loaded.at(s.number, o)).filter((f) => f !== null);
+      if (!day.length) continue;
+      judged++;
+      if (day.some((f) => f!.triggered)) hitDays.push(o);
+    }
+    const span = judged === REPLAY_DAYS ? `the last ${REPLAY_DAYS} days` : `the ${judged} of the last ${REPLAY_DAYS} days there are enough figures for`;
+    replay = !judged
+      ? "There is not enough history to say what it would have done over the last 14 days."
+      : hitDays.length
+        ? `This would have triggered on ${hitDays.length} of ${span}, most recently ${ago(hitDays[0]!)}.`
+        : `This would not have triggered on any of ${span}.`;
+  }
+  return { available: true, triggering: hits.length > 0, now, replay };
+}
+
+// ---------------------------------------------------------------------------
+// Storing, listing and removing.
+// ---------------------------------------------------------------------------
+
+/** A watch's numbers in words, built in code so it never depends on the label. */
+async function describe(kind: WatchKind, params: Record<string, any>): Promise<string> {
+  const where = params.str_nbr ? ` at store ${params.str_nbr}` : "";
+  if (kind === "dept_sales_below_last_year") return `${deptWord(String(params.dept))} sales more than ${params.percent}% below the same day last year${where}`;
+  const name = (await itemOf(Number(params.itm_nbr)))?.name ?? `item ${params.itm_nbr}`;
+  if (kind === "sold_out_streak") return `${name} sells out ${params.days} ${params.days === 1 ? "day" : "days in a row"}${where}`;
+  if (kind === "thrown_out_over") return `more than ${money(Number(params.dollars))} of ${name} thrown out in ${params.days} ${params.days === 1 ? "day" : "days"}${where}`;
+  return `${name} thrown out up more than ${params.percent}% in the last 7 days against the 3 weeks before${where}`;
+}
+
+const vancouverDay = (t: Date | string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date(t));
+
+/** Record that the owner has been told today, unless they already were. True when this call was the first to tell them. */
+async function stampTold(id: string): Promise<boolean> {
+  const rows = await leppy(
+    `update watches set last_triggered_at = now(), last_checked_at = now()
+     where id = $1 and active and (last_triggered_at is null or (last_triggered_at at time zone 'America/Vancouver')::date < $2::date) returning id`,
+    [id, storyToday().date],
+  );
+  return rows.length > 0;
+}
+
+async function summary(w: WatchRow, state: WatchState) {
+  return {
+    id: Number(w.id),
+    label: w.label,
+    watches_for: await describe(w.kind, w.params),
+    set_on: vancouverDay(w.created_at),
+    triggering_now: state.triggering,
+    state: state.now,
+  };
+}
+
+/** Create a watch, or report the one that already exists. Runs the check at once and replays it over the last 14 days. */
+export async function createWatch(user: User, input: WatchInput) {
+  const scope = await scopeOf(user);
+  const built = await buildParams(user, scope, input);
+  if (!built.ok) return built;
+  const params = built.params;
+  const label = input.label.trim().replace(/\s+/g, " ").slice(0, 120) || (await describe(input.kind, params));
+  const state = await evaluate(user, input.kind, params, true);
+
+  const saved = await leppyTx(async (q) => {
+    // The lock makes two sends of the same text, or six at once, queue up behind each other.
+    await q("select id from users where id = $1 for update", [user.id]);
+    const active = await q<WatchRow>("select * from watches where owner_id = $1 and active order by created_at", [user.id]);
+    const same = active.find((w) => w.kind === input.kind && sameParams(w.params, params));
+    if (same) return { existing: same };
+    if (active.length >= MAX_ACTIVE) return { full: active };
+    const [row] = await q<WatchRow>(
+      `insert into watches (org_id, owner_id, kind, params, label, last_checked_at, last_triggered_at)
+       values ($1, $2, $3, $4::jsonb, $5, now(), case when $6 then now() end) returning *`,
+      [user.org_id, user.id, input.kind, JSON.stringify(params), label, state.triggering],
+    );
+    return { created: row! };
+  });
+
+  if ("full" in saved)
+    return problem(`This person already has ${MAX_ACTIVE} watches, which is the most one person can have. Ask which one to remove first.`, {
+      their_watches: saved.full!.map((w) => ({ id: Number(w.id), label: w.label })),
+    });
+  if ("existing" in saved) {
+    const w = saved.existing!;
+    if (state.triggering) await stampTold(w.id);
+    return {
+      ok: true as const,
+      already_exists: true,
+      note: `They already set this watch on ${vancouverDay(w.created_at)} as "${w.label}". Nothing new was created. Say so, and say where it stands now.`,
+      watch: await summary(w, state),
+      over_the_last_14_days: state.replay,
+    };
+  }
+  return {
+    ok: true as const,
+    created: true,
+    watch: await summary(saved.created!, state),
+    over_the_last_14_days: state.replay,
+    how_they_hear: "Leppy checks it whenever they text and tells them when it triggers, at most once a day. Say that plainly; do not promise a text at a set time.",
+    active_watches: await activeCount(user.id),
+    most_allowed: MAX_ACTIVE,
+  };
+}
+
+function sameParams(a: Record<string, any>, b: Record<string, any>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((k) => (a[k] ?? null) === (b[k] ?? null));
+}
+
+async function activeCount(ownerId: string): Promise<number> {
+  const [r] = await leppy("select count(*)::int as n from watches where owner_id = $1 and active", [ownerId]);
+  return Number(r?.n ?? 0);
+}
+
+/** The person's active watches, each checked against the figures now. Telling them counts as today's report. */
+export async function listWatches(user: User) {
+  const rows = await leppy<WatchRow>("select * from watches where owner_id = $1 and active order by created_at", [user.id]);
+  const watches = await Promise.all(
+    rows.map(async (w) => {
+      const state = await evaluate(user, w.kind, w.params);
+      if (state.triggering) await stampTold(w.id);
+      return summary(w, state);
+    }),
+  );
+  if (rows.length) await leppy("update watches set last_checked_at = now() where id = any($1::bigint[])", [rows.map((w) => w.id)]);
+  return {
+    ok: true as const,
+    watches,
+    count: watches.length,
+    most_allowed: MAX_ACTIVE,
+    note: watches.length ? undefined : "They have no watches. Offer one in their words, for example: tell me if italian subs sell out 3 days in a row.",
+  };
+}
+
+/** Switch off one of the person's watches, named by its id or by words from its label. Safe to repeat. */
+export async function removeWatch(user: User, which: string) {
+  const asked = which.trim();
+  const rows = await leppy<WatchRow>("select * from watches where owner_id = $1 order by active desc, created_at desc limit 60", [user.id]);
+  const byId = /^#?\d+$/.test(asked) ? rows.filter((w) => w.id === asked.replace("#", "")) : [];
+  let matches = byId;
+  if (!matches.length) {
+    const query = words(asked);
+    const described = await Promise.all(rows.map(async (w) => ({ w, text: words(`${w.label} ${await describe(w.kind, w.params)}`) })));
+    matches = query.length ? described.filter((d) => query.every((qw) => d.text.some((t) => wordsMatch(qw, t)))).map((d) => d.w) : [];
+  }
+  const active = matches.filter((w) => w.active);
+  const current = rows.filter((w) => w.active).map((w) => ({ id: Number(w.id), label: w.label }));
+  if (active.length > 1) return problem(`"${asked}" matches more than one of their watches. Ask which one, then call again with its id.`, { could_be: active.map((w) => ({ id: Number(w.id), label: w.label })) });
+  if (active.length === 1) {
+    const w = active[0]!;
+    await leppy("update watches set active = false where id = $1 and owner_id = $2", [w.id, user.id]);
+    return { ok: true as const, removed: { id: Number(w.id), label: w.label }, watches_left: current.filter((c) => c.id !== Number(w.id)) };
+  }
+  if (matches.length) return { ok: true as const, already_removed: { id: Number(matches[0]!.id), label: matches[0]!.label }, note: "That watch was already removed. Nothing changed.", watches_left: current };
+  return problem(`None of their watches matches "${asked}".`, { their_watches: current });
+}
+
+/**
+ * The person's watches that are triggering right now and that they have not
+ * been told about today. Each one returned is marked as told, so it comes back
+ * once a day at most. Never throws: a failure reads as nothing to report.
+ */
+export async function checkWatches(user: User): Promise<{ id: number; label: string; watches_for: string; state: string }[]> {
+  try {
+    const today = storyToday().date;
+    const rows = await leppy<WatchRow>("select * from watches where owner_id = $1 and active order by created_at", [user.id]);
+    if (!rows.length) return [];
+    const out: { id: number; label: string; watches_for: string; state: string }[] = [];
+    for (const w of rows) {
+      // Skip the figures entirely for a watch already reported today.
+      if (w.last_triggered_at && vancouverDay(w.last_triggered_at) >= today) continue;
+      const state = await evaluate(user, w.kind, w.params);
+      if (state.triggering && (await stampTold(w.id))) out.push({ id: Number(w.id), label: w.label, watches_for: await describe(w.kind, w.params), state: state.now });
+      else await leppy("update watches set last_checked_at = now() where id = $1", [w.id]);
+    }
+    return out;
+  } catch (e) {
+    console.error("checkWatches failed:", e);
+    return [];
+  }
+}
