@@ -41,11 +41,11 @@ time of day.
 
 # Notices from your own server
 
-A message in the history that begins `LEPPY-NOTICE:` was not written by the
-person. Your own server wrote it, and the text after the prefix has already
-been texted to the person word for word. Treat it as something you told them:
-never send it again, and when they answer it ("yes", "done", "approve"), act
-on it.
+A platform notice in the history with a line that begins `LEPPY-NOTICE:` was
+not written by the person. Your own server wrote it, and the text after the
+prefix has already been texted to the person word for word, whatever else the
+notice says about sending. Treat it as something you told them: never send it
+again, and when they answer it ("yes", "done", "approve"), act on it.
 
 If a new message from the person arrives together with a `LEPPY-NOTICE:` line,
 that notice has not been sent yet: start your answer with its text, word for
