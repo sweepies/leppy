@@ -171,7 +171,7 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="leppy" data-start="0" data-duration="105.4" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="leppy" data-start="0" data-duration="108" data-width="1920" data-height="1080">
       <div class="blob a"></div>
       <div class="blob b"></div>
 
@@ -359,8 +359,8 @@
         <div class="who" id="who"></div>
       </section>
 
-      <section id="outro" class="clip" data-start="98" data-duration="7.4" data-track-index="1">
-        <div class="center">
+      <section id="outro" class="clip" data-start="98" data-duration="10" data-track-index="1">
+        <div class="center" style="right: 600px">
           <div class="avatar" id="outro-avatar" style="width: 150px; height: 150px"></div>
           <div class="wordmark" id="outro-word">Text Leppy.</div>
           <div class="tagline" id="outro-tag">Less time at the back-office computer.<br /><b>More time with customers.</b></div>
@@ -372,6 +372,11 @@
             <div class="lockup"><img class="keiki" src="assets/keiki-mark.svg" alt="" />Keiki</div>
           </div>
         </div>
+        <div id="outro-qr" style="position: absolute; right: 130px; top: 270px; width: 440px; padding: 30px 30px 26px; border-radius: 44px; background: #ffffff; box-shadow: 0 30px 80px rgba(20, 60, 35, 0.18); text-align: center">
+          <img src="assets/join-leppy.png" alt="" style="display: block; width: 380px; height: 380px" />
+          <div style="margin-top: 18px; font-size: 40px; font-weight: 800; color: #17211b">Scan to text Leppy</div>
+          <div style="margin-top: 4px; font-size: 26px; font-weight: 600; color: #5f6b62">It opens Messages. Just hit send.</div>
+        </div>
         <div class="fine" id="outro-fine">Demo chain: FreshyMart, fictional</div>
       </section>
     </div>
@@ -379,7 +384,7 @@
     <script>
       window.__timelines = window.__timelines || {};
 
-      const TOTAL = 105.4;
+      const TOTAL = 108;
       const GAP = 12;
       const INK = "#17402a";
 
@@ -669,6 +674,7 @@
         rise(tl, "#outro-tag", t + 1.0);
         rise(tl, "#outro-nos", t + 2.2);
         rise(tl, "#outro-built", t + 3.0);
+        rise(tl, "#outro-qr", t + 1.6, 40);
         rise(tl, "#outro-fine", t + 3.4, 10);
 
         window.__timelines.leppy = tl;
