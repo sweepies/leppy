@@ -19,7 +19,7 @@ export default defineHook({
       // Cards take a few seconds to draw. Saying so here, before the model has
       // even been asked, is as early as Leppy can speak. briefing_cards sends the
       // same acknowledgement under the same key, so the person gets it once.
-      const ack = /\bcards?\b|what can you do/i.test(turnText(ctx.turn)) ? acknowledge(ctx, "cards", "Putting your cards together.") : null;
+      const ack = /\bcards?\b|what can you do|\bhi leppy\b|\bK-[A-Z0-9]{6}\b/i.test(turnText(ctx.turn)) ? acknowledge(ctx, "cards", "Putting your cards together.") : null;
       // Every message from anyone also moves the watch clock along.
       void tickWatches();
       const phone = ctx.session.auth.current?.principalId;
