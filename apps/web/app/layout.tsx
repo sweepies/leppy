@@ -13,10 +13,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f9f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1410" },
-  ],
+  themeColor: "#edf2ed",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {

@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cap, rows, unread, type R } from "@/lib/format";
 import { Ask, type AskHandle } from "./ask";
+import { Guide } from "./guide";
 import { BoardContext, type BoardActions, type Pressed } from "./ui";
-import { DeliManager, GameMaster, NeedsYou, ProduceManager, RegionalManager, Samples, Section, StoreManager } from "./views";
+import { DeliManager, GameMaster, NeedsYou, ProduceManager, RegionalManager, Samples, StoreManager, View } from "./views";
 
 // One person's board.
 //
@@ -16,6 +17,13 @@ import { DeliManager, GameMaster, NeedsYou, ProduceManager, RegionalManager, Sam
 const EVERY_MS = 10_000;
 
 type Phase = "loading" | "ready" | "signed_out";
+export type Tab = "needs" | "numbers" | "samples" | "guide";
+const TABS: [Tab, string][] = [
+  ["needs", "Needs you"],
+  ["numbers", "Numbers"],
+  ["samples", "Samples"],
+  ["guide", "Guide"],
+];
 
 export function Board() {
   const [board, setBoard] = useState<R | null>(null);
@@ -23,6 +31,8 @@ export function Board() {
   const [trouble, setTrouble] = useState<string | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [updated, setUpdated] = useState(false);
+  // Which of the three views is showing. Null until the person picks one or the address names one.
+  const [picked, setPicked] = useState<Tab | null>(null);
   const askRef = useRef<AskHandle>(null);
   const inFlight = useRef<Promise<R | null> | null>(null);
 
@@ -54,6 +64,12 @@ export function Board() {
     })();
     inFlight.current = run;
     return run;
+  }, []);
+
+  // The address remembers the view, so a reload comes back to it.
+  useEffect(() => {
+    const named = window.location.hash.slice(1);
+    if (TABS.some(([t]) => t === named)) setPicked(named as Tab);
   }, []);
 
   useEffect(() => {
@@ -100,16 +116,23 @@ export function Board() {
   if (phase === "loading" || !board) return <Loading trouble={trouble} />;
 
   const me = board.me as R;
+  const tab = picked ?? (countNeeds(board) ? "needs" : "numbers");
 
   return (
     <BoardContext.Provider value={actions}>
-      <BoardView board={board} trouble={trouble} updated={updated} askOpen={askOpen} />
-      {askOpen ? null : (
-        <button type="button" className="ask-open" onClick={() => setAskOpen(true)}>
-          <img src="/leppy-avatar.jpg" alt="" width={38} height={38} />
-          Ask Leppy
-        </button>
-      )}
+      <BoardView
+        board={board}
+        trouble={trouble}
+        updated={updated}
+        askOpen={askOpen}
+        tab={tab}
+        onTab={(t) => {
+          setPicked(t);
+          History.prototype.replaceState.call(window.history, window.history.state, "", `#${t}`);
+          window.scrollTo(0, 0);
+        }}
+        onAsk={() => setAskOpen(true)}
+      />
       {/* Keyed on the job: a swap made by text starts a fresh conversation here. */}
       <Ask
         key={String(me.key)}
@@ -131,55 +154,72 @@ export function Board() {
   );
 }
 
-/** The board itself, drawn from one answer of GET /board/data: "Needs you", then the numbers, then recent history. */
-export function BoardView({ board, trouble, updated, askOpen }: { board: R; trouble: string | null; updated: boolean; askOpen: boolean }) {
+/** How many things wait on the person: a group of claims counts once. */
+function countNeeds(board: R): number {
+  if (unread(board.needs)) return 0;
+  const groups = rows(board.view?.claims, "groups");
+  return ((board.needs as R[]) ?? []).length + groups.length - groups.reduce((n, g) => n + (g.claims as R[]).length, 0);
+}
+
+interface ViewProps { board: R; trouble: string | null; updated: boolean; askOpen: boolean; tab: Tab; onTab: (t: Tab) => void; onAsk: () => void }
+
+/** The board, drawn from one answer of GET /board/data: a line saying whose it is, three views, and Ask Leppy along the bottom. */
+export function BoardView({ board, trouble, updated, askOpen, tab, onTab, onAsk }: ViewProps) {
   const me = board.me as R;
   const view = (board.view ?? {}) as R;
-  const needCount = unread(board.needs) ? 0 : ((board.needs as R[]) ?? []).length + rows(view.claims, "groups").length - rows(view.claims, "groups").reduce((n, g) => n + (g.claims as R[]).length, 0);
+  const needCount = countNeeds(board);
   return (
     <div className={`page${askOpen ? " with-ask" : ""}`}>
-      <header className="head">
-        <img className="me" src="/leppy-avatar.jpg" alt="Leppy" width={52} height={52} />
-        <div>
-          <h1>{me.name ? `${me.name}'s board` : "Your board"}</h1>
-          <p className="who">
-            <b>{cap(me.role)}</b> · {me.place}
-            {me.is_gm ? " · game master" : ""}
-          </p>
-        </div>
-        <div className="chain">
-          <img src="/brand/logo.png" alt="FreshyMart" />
-          <div className="when">{board.story?.says}</div>
-        </div>
+      <header className="top">
+        <p className="who">
+          <img src="/leppy-avatar.jpg" alt="" width={28} height={28} />
+          <span>
+            <b>{me.name ?? "Your board"}</b> · {cap(me.role)} · {me.place}
+          </span>
+        </p>
+        <nav className="seg" aria-label="Views">
+          {TABS.map(([t, label]) => (
+            <button key={t} type="button" aria-current={tab === t ? "page" : undefined} onClick={() => onTab(t)}>
+              {label}
+              {t === "needs" && needCount ? <span className="count">{needCount}</span> : null}
+            </button>
+          ))}
+        </nav>
       </header>
-      <nav className="tabs" aria-label="On this board">
-        <a href="#needs">Needs you{needCount ? ` (${needCount})` : ""}</a>
-        <a href="#numbers">Numbers</a>
-        <a href="#samples">Samples</a>
-      </nav>
 
-      {trouble ? (
-        <p className="banner" role="status">
-          {trouble}
-        </p>
-      ) : null}
-      {updated ? (
-        <p className="result" role="status" style={{ marginBottom: 14 }}>
-          Leppy changed something. Your board is up to date.
-        </p>
-      ) : null}
+      <View>
+        {trouble ? (
+          <p className="banner" role="status">
+            {trouble}
+          </p>
+        ) : null}
+        {updated ? (
+          <p className="result" role="status">
+            Leppy changed something. This is up to date.
+          </p>
+        ) : null}
+        {tab === "needs" ? <NeedsYou needs={board.needs} view={view} /> : null}
+        {tab === "numbers" ? (
+          <>
+            {me.job === "produce_manager" ? <ProduceManager view={view} /> : null}
+            {me.job === "deli_manager" ? <DeliManager view={view} /> : null}
+            {me.job === "store_manager" ? <StoreManager view={view} /> : null}
+            {me.job === "produce_regional_manager" || me.job === "deli_regional_manager" ? <RegionalManager view={view} me={me} /> : null}
+            {board.gm ? <GameMaster gm={board.gm as R} /> : null}
+          </>
+        ) : null}
+        {tab === "samples" ? <Samples /> : null}
+        {tab === "guide" && board.guide ? <Guide guide={board.guide as R} job={me.job} /> : null}
+      </View>
 
-      <Section title="Needs you" count={needCount} id="needs">
-        <NeedsYou needs={board.needs} view={view} />
-      </Section>
-
-      {me.job === "produce_manager" ? <ProduceManager view={view} /> : null}
-      {me.job === "deli_manager" ? <DeliManager view={view} me={me} /> : null}
-      {me.job === "store_manager" ? <StoreManager view={view} me={me} /> : null}
-      {me.job === "produce_regional_manager" || me.job === "deli_regional_manager" ? <RegionalManager view={view} me={me} /> : null}
-      {board.gm ? <GameMaster gm={board.gm as R} /> : null}
-
-      <Samples />
+      {askOpen ? null : (
+        <div className="askbar">
+          <button type="button" onClick={onAsk}>
+            <img src="/leppy-avatar.jpg" alt="" width={32} height={32} />
+            <span>Ask Leppy…</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -188,25 +228,20 @@ function Loading({ trouble }: { trouble: string | null }) {
   // The shapes the board will take, so nothing jumps when the figures arrive.
   return (
     <div className="page" aria-busy="true">
-      <header className="head">
-        <img className="me" src="/leppy-avatar.jpg" alt="Leppy" width={52} height={52} />
-        <div>
-          <h1>Your board</h1>
-          <p className="who">{trouble ?? "Reading your stores…"}</p>
-        </div>
+      <header className="top">
+        <p className="who">
+          <img src="/leppy-avatar.jpg" alt="" width={28} height={28} />
+          <span>{trouble ?? "Your board"}</span>
+        </p>
+        <div className="seg skel" style={{ height: 44 }} />
       </header>
-      <section className="section">
-        <h2>Needs you</h2>
-        <div className="skel" style={{ height: 132 }} />
-      </section>
-      <section className="section">
-        <h2>Today</h2>
-        <div className="grid two">
-          <div className="skel" style={{ height: 150 }} />
-          <div className="skel" style={{ height: 150 }} />
-          <div className="skel wide" style={{ height: 320 }} />
+      <View>
+        <div className="tiles">
+          <div className="skel" style={{ height: 96 }} />
+          <div className="skel" style={{ height: 96 }} />
         </div>
-      </section>
+        <div className="skel" style={{ height: 240 }} />
+      </View>
     </div>
   );
 }
@@ -217,7 +252,7 @@ function SignedOut() {
       <main>
         <img className="me" src="/leppy-avatar.jpg" alt="" width={120} height={120} />
         <h1>Your board</h1>
-        <p>Your board opens from a link Leppy texts you. Text Leppy &ldquo;board&rdquo; for a new one.</p>
+        <p>Text Leppy &ldquo;board&rdquo; for a link.</p>
         <a className="btn" href="/samples">
           New here? Text Leppy to join
         </a>

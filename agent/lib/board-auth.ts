@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { leppy } from "./db";
-import { DEPLOYMENT_URL, SITE_URL } from "./site";
+import { DEPLOYMENT_URL, SITE_HOSTS } from "./site";
 
 // Signing in to the board by text.
 //
@@ -117,7 +117,7 @@ export function fromOwnSite(request: Request): boolean {
   }
   // The address the request itself was made to: a page of the same site is, by definition, on it.
   // A page elsewhere cannot make these match, since the browser sets both Origin and the host.
-  const own = new Set<string>([new URL(SITE_URL).host, new URL(DEPLOYMENT_URL).host]);
+  const own = new Set<string>([...SITE_HOSTS, new URL(DEPLOYMENT_URL).host]);
   for (const name of [request.headers.get("x-forwarded-host"), request.headers.get("host"), process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]) if (name) own.add(name.split(",")[0]!.trim());
   return own.has(host);
 }

@@ -21,6 +21,7 @@
 // A block that cannot be read comes back as { problem } and the rest of the
 // board is still drawn.
 
+import { guide } from "./abilities";
 import { allStores, claimView, loadClaims, personLabel, regionNames, span, type Store } from "./claims";
 import { TURN_CAP, OVER_CAP, jobOf, type Job } from "./caller";
 import { legacy, leppy, storyToday, type Row } from "./db";
@@ -477,6 +478,7 @@ export async function boardFor(user: User & { turns?: number }): Promise<Row> {
     ask: { chips: job ? CHIPS[job] : [], over_cap: !user.is_gm && (user.turns ?? 0) >= TURN_CAP, over_cap_says: OVER_CAP },
     needs: needsYou,
     view,
+    guide: guide(),
     // The sample paperwork the /samples page offers, to text to Leppy: the same files, served from the same routes.
     samples: Object.values(sampleFiles).map((f) => ({ slug: f.slug, title: f.title, blurb: f.blurb, type: f.type, size: f.size, url: `/samples/${f.slug}` })),
     gm,
