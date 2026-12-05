@@ -6,12 +6,20 @@ import { takeClearMark } from "../lib/fresh-start";
 // calling it for any other session does nothing.
 export default defineChannel({
   routes: [
-    POST("/session-clear", async (request, { attachSession }) => {
+    POST("/session-clear", async (request, { attachSession, waitUntil }) => {
       const { sessionId } = (await request.json().catch(() => ({}))) as { sessionId?: string };
       if (typeof sessionId !== "string" || !(await takeClearMark(sessionId))) return Response.json({ cleared: false });
-      const cleared = await attachSession(sessionId).clear();
-      await cleared.result();
-      return Response.json({ cleared: true });
+      // The hook that calls this runs while the swap's turn is still finishing,
+      // and that turn cannot finish until this route has answered. So answer
+      // now and clear a moment later, once the turn has ended and its reply is sent.
+      waitUntil(
+        (async () => {
+          await new Promise((resolve) => setTimeout(resolve, 2500));
+          const cleared = await attachSession(sessionId).clear();
+          await cleared.result();
+        })().catch((error) => console.error("could not clear the session", error)),
+      );
+      return Response.json({ cleared: "soon" });
     }),
   ],
 });
