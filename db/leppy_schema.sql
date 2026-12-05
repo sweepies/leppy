@@ -39,7 +39,8 @@ create table users (
   is_bot     boolean not null default false,   -- seeded, never messaged
   timezone   text not null default 'America/Vancouver',
   joined_at  timestamptz not null default now(),
-  last_seen_at timestamptz                    -- last time they texted Leppy
+  last_seen_at timestamptz,                   -- last time they texted Leppy
+  turns      int not null default 0           -- turns taken, for the demo's per-person limit
 );
 
 -- Anything sent down the chain: a task, a goal for a period, or a policy change.
