@@ -20,7 +20,7 @@ import { tickWatches } from "../lib/watch-clock";
  */
 function reactionFor(raw: string, said: string): string | null {
   // A photo: Leppy is looking at it. The "Got your photo" text still follows from the tool that reads it.
-  if (/\[Attachment:[^\]]*\bmime=image\//i.test(raw)) return "👀";
+  if (/\[Attachment[;:][^\]]*?\bmime=image\//i.test(raw)) return "👀";
   // Cards are on their way.
   if (/\bas cards\b|^\s*cards?[\s!.?]*$|\bcard version\b|what can you do/i.test(said)) return "👍";
   // A bare answer to something Leppy asked: heard.

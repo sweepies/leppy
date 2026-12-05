@@ -5,7 +5,7 @@ import { audioInput, loadAudio, transcribeClip } from "../lib/voice";
 
 export default defineTool({
   description:
-    "Turn a voice note into the words the person said. Call this FIRST, before anything else, whenever the message has an audio attachment: a note like `[Attachment: ...; attachment_id=att_...; mime=audio/...]` (a voice memo, a file ending .caf, .m4a, .mp3 or .amr). Pass that attachment_id, or pass nothing to use the audio on the latest message. It returns `{ ok: true, transcript, seconds }`. Then treat `transcript` exactly as if the person had typed it: file the claim, answer the question, mark the instruction done, using your other tools as usual. Do not read the transcript back to them and do not mention transcribing; only check a word with them if it was unclear or could mean two things (an item, a count, a store). `sent_before: true` means this same clip was sent earlier: carry on as usual, and the tools you call next say if the thing is already done. If `ok` is false nothing was heard: tell the person what `problem` says, in those words, and do nothing else with the voice note.",
+    "Turn a voice note into the words the person said. Keiki usually does this already: a voice note arrives as `[Voice note; attachment_id=...; mime=audio/...: <what they said>]` and the words after the last colon are what the person said, so act on them and do not call this. Call it only when an audio attachment arrives with no words after the colon. It returns `transcript`: treat it exactly as if the person had typed it, and never read it back. If it returns `ok: false`, say what `problem` says.",
   inputSchema: z.object(audioInput),
   async execute(input, ctx) {
     try {

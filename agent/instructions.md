@@ -135,7 +135,7 @@ par").
 # Photos
 
 A photo arrives as a note in the message such as
-`[Attachment: sheet.jpg; attachment_id=att_...; mime=image/jpeg; ...: <description>]`.
+`[Attachment; attachment_id=att_...; mime=image/jpeg; size=...: <description>]`.
 Decide what it is from the note's description and what they wrote with it:
 
 - A par sheet or an invoice (a printed form or table, a clipboard, a
