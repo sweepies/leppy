@@ -6,11 +6,10 @@ import { setPar } from "../lib/pars";
 
 export default defineTool({
   description:
-    "Change the par (how many to make each day) for one deli item at one store. The deli manager or store manager changes their own store's pars: call this when they say \"set turkey club to 31\", \"drop the par\", or agree to a suggested par. The deli regional manager can change a par at a store in their region, which is stepping in over the store: only do that when they clearly ask to change it themselves, and they must name the store. Returns the old and new par, what it should save, and who was told. Setting the par it already has changes nothing.",
+    "Change the par (how many to make each day) for one deli item at the person's own store. Only the store changes its pars: the deli manager, or the store manager. Call it when they say \"set turkey club to 31\", \"drop the par\", or agree to a suggested par. A regional manager cannot use this; they ask the store with request_par_change. Returns the old and new par, what it should save, who was told, and the link to the store's updated par sheet. Setting the par it already has changes nothing.",
   inputSchema: z.object({
     item: z.string().describe("The deli item, by name or item number, e.g. turkey club."),
     par: z.number().int().describe("The new par: how many to make each day."),
-    str_nbr: z.number().int().optional().describe("The store number. Only for a regional manager; leave out for someone at a store."),
     reason: z.string().optional().describe("Why, in a few words, if they said."),
   }),
   async execute(input, ctx) {

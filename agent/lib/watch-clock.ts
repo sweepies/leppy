@@ -1,6 +1,7 @@
 import { leppy, storyToday } from "./db";
 import { demoOrgId, type User } from "./identity";
 import { notifyUser } from "./notify";
+import { escalateStaleParRequests } from "./pars";
 import { checkWatches } from "./watches";
 
 // The clock for watches. A tick checks each person's watches and texts them
@@ -43,6 +44,8 @@ export async function tickWatches(): Promise<{ ran: boolean; texted: number }> {
         if (res.texted) texted++;
       }
     }
+    // The same tick moves par requests along: one the deli manager has sat on goes to the store manager.
+    await escalateStaleParRequests();
     return { ran: true, texted };
   } catch (e) {
     console.error("watch clock failed:", e);

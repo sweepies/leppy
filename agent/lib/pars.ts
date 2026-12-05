@@ -7,9 +7,11 @@ import { SITE_URL } from "./site";
 
 // Pars: how many of each deli item a store makes a day.
 //
-// The deli manager owns their store's pars and changes them. The deli
-// regional manager watches every store's, and steps in to change one when a
-// store has left an expensive par alone. Either way the other side is told.
+// The deli manager owns their store's pars and is the one who changes them.
+// The deli regional manager watches every store's and, when one is costing
+// money, asks the store to change it. The request goes to the deli manager;
+// if they do not act it goes to their store manager. Nobody above the store
+// changes a par.
 
 /** A par worth acting on: the suggestion differs by this share of the par, and this much is thrown out or the item sells out. */
 const WORTH_CHANGING = 0.12;
@@ -54,23 +56,16 @@ export interface SetParInput { item: string; par: number; str_nbr?: number; reas
  * in their region, which is recorded and announced as stepping in.
  * Setting a par to what it already is changes nothing and says so.
  */
-export async function setPar(user: User, input: SetParInput): Promise<Row> {
+export async function setPar(user: User, input: SetParInput, opts: { tellRegional?: boolean } = {}): Promise<Row> {
   const stores = await allStores();
   const regional = isDeliRegional(user);
   if (user.role === "regional_manager" && !regional) throw new NotAllowed("Pars are a deli matter. This person is the produce regional manager; the deli regional manager and the deli managers set them.");
   if (user.role === "dept_manager" && user.dept_cd !== "DLI") throw new NotAllowed(`Pars are set by the deli. This person is the ${describeRole(user)}.`);
 
-  let store: number;
-  if (regional) {
-    if (input.str_nbr == null) return { ok: false, problem: "Say which store's par to change.", stores: [...stores.values()].filter((s) => s.rgn_cd === user.rgn_cd).map((s) => ({ number: s.number, name: s.name })) };
-    const s = stores.get(input.str_nbr);
-    if (!s) return { ok: false, problem: `There is no store ${input.str_nbr}.` };
-    if (s.rgn_cd !== user.rgn_cd) throw new NotAllowed(`${s.name} is in another region. This person can only change pars at stores in region ${user.rgn_cd}.`);
-    store = s.number;
-  } else {
-    if (input.str_nbr != null && input.str_nbr !== user.str_nbr) throw new NotAllowed(`This person can only change pars at their own store, ${stores.get(user.str_nbr!)?.name ?? user.str_nbr}.`);
-    store = user.str_nbr!;
-  }
+  // Pars belong to the store. A regional manager asks for a change; they do not make it.
+  if (regional) throw new NotAllowed("A regional manager does not change a store's pars. The store's deli manager does. Ask for the change with request_par_change and it goes to them; if they do not act it goes to the store manager.");
+  if (input.str_nbr != null && input.str_nbr !== user.str_nbr) throw new NotAllowed(`This person can only change pars at their own store, ${stores.get(user.str_nbr!)?.name ?? user.str_nbr}.`);
+  const store = user.str_nbr!;
   const name = stores.get(store)?.name ?? `store ${store}`;
 
   if (!Number.isInteger(input.par) || input.par < 0) return { ok: false, problem: "A par is a whole number of items to make each day." };
@@ -89,7 +84,7 @@ export async function setPar(user: User, input: SetParInput): Promise<Row> {
     if (input.par > Math.max(was * 3, was + 30)) return { tooBig: true as const, was };
     const [row] = await q<{ id: string }>(
       "insert into store_pars (org_id, str_nbr, itm_nbr, par_qty, was_qty, set_by, set_as, stepped_in, reason) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id",
-      [user.org_id, store, line.itm_nbr, input.par, was, user.id, describeRole(user), regional, input.reason?.trim().slice(0, 200) || null],
+      [user.org_id, store, line.itm_nbr, input.par, was, user.id, describeRole(user), false, input.reason?.trim().slice(0, 200) || null],
     );
     return { id: row!.id, was };
   });
@@ -99,18 +94,14 @@ export async function setPar(user: User, input: SetParInput): Promise<Row> {
   const why = effect({ ...line, par: outcome.was }, input.par);
   const reason = input.reason?.trim() ? ` They said: "${input.reason.trim().slice(0, 200)}".` : "";
   let told = 0;
-  if (regional) {
-    // Stepping in: the store's deli manager and store manager hear it from their regional manager.
-    const people = await leppy<{ id: string }>("select id from users where org_id = $1 and not is_bot and str_nbr = $2 and (role = 'store_manager' or (role = 'dept_manager' and dept_cd = 'DLI'))", [user.org_id, store]);
-    const body = `Your regional manager has changed the ${line.item} par at ${name} from ${outcome.was} to ${input.par}. ${why}${reason} Make ${input.par} from tomorrow. Your new par sheet: ${SITE_URL}/par-sheet/${store}`.replace(/\s+/g, " ");
-    for (const p of people) if ((await notifyUser(p.id, { kind: "par_stepped_in", ref: `par:${outcome.id}`, body })).recorded) told++;
-  } else {
-    // The store changed its own par: the deli regional manager is kept in the picture.
-    const region = stores.get(store)!.rgn_cd;
-    const people = await leppy<{ id: string }>("select id from users where org_id = $1 and not is_bot and role = 'regional_manager' and rgn_cd = $2 and (dept_cd is null or dept_cd = 'DLI')", [user.org_id, region]);
-    const body = `${name} changed its ${line.item} par from ${outcome.was} to ${input.par}. ${why}`.trim();
-    for (const p of people) if ((await notifyUser(p.id, { kind: "par_changed", ref: `par:${outcome.id}`, body })).recorded) told++;
-  }
+  // The store changed its own par: the deli regional manager is kept in the picture.
+  const region = stores.get(store)!.rgn_cd;
+  const overseers = await leppy<{ id: string }>("select id from users where org_id = $1 and not is_bot and role = 'regional_manager' and rgn_cd = $2 and (dept_cd is null or dept_cd = 'DLI')", [user.org_id, region]);
+  const news = `${name} changed its ${line.item} par from ${outcome.was} to ${input.par}. ${why}`.trim();
+  // When the change answers the regional manager's own request, they hear it once, from that answer.
+  if (opts.tellRegional !== false) for (const p of overseers) if ((await notifyUser(p.id, { kind: "par_changed", ref: `par:${outcome.id}`, body: news })).recorded) told++;
+  // A request from the regional manager for this item is answered by the change.
+  await leppy("update par_requests set status = 'done', answered_by = $4, answered_at = now() where org_id = $1 and str_nbr = $2 and itm_nbr = $3 and status in ('asked', 'escalated')", [user.org_id, store, line.itm_nbr, user.id]);
   return {
     ok: true,
     changed: true,
@@ -120,8 +111,7 @@ export async function setPar(user: User, input: SetParInput): Promise<Row> {
     now: input.par,
     suggested: line.suggested_par,
     expected: why || undefined,
-    stepped_in: regional || undefined,
-    told: regional ? `${told} at the store (deli manager and store manager)` : `${told} regional manager${told === 1 ? "" : "s"}`,
+    told: `${told} regional manager${told === 1 ? "" : "s"}`,
     starts: "tomorrow morning",
     // The store's par sheet is drawn from the pars in force, so this change is already on it.
     updated_par_sheet: `${SITE_URL}/par-sheet/${store}`,
@@ -160,7 +150,7 @@ export async function parReview(user: User, onlyStore?: number): Promise<Row> {
         suggested_par: l.suggested_par,
         problem: gap < 0 ? `about ${Math.round(l.avg_thrown_out)} a day thrown out, ${money(l.thrown_out_dollars_per_month)} a month` : `sold out on ${l.days_sold_out} of the last ${l.days} days`,
         dollars_per_month: gap < 0 ? l.thrown_out_dollars_per_month : 0,
-        store_has_changed_it: mine ? `yes, to ${mine.par}${mine.stepped_in ? " (by the regional manager)" : ""}` : "no, still on the printed par",
+        store_has_changed_it: mine ? `yes, to ${mine.par}` : "no, still on the printed par",
       });
     }
   }
@@ -174,7 +164,151 @@ export async function parReview(user: User, onlyStore?: number): Promise<Row> {
       ? `${rows.length} par${rows.length === 1 ? "" : "s"} worth changing, ${money(rows.reduce((s, r) => s + r.dollars_per_month, 0))} a month being thrown out. ${untouched.length} ${untouched.length === 1 ? "has" : "have"} not been touched by the store.`
       : "Every par is close to what sells. Nothing needs changing.",
     who_changes_pars: regional
-      ? "The store's deli manager changes pars. Nudge them first with an instruction; if a store leaves an expensive par alone, change it yourself with set_par and they are told."
+      ? "The store's deli manager changes pars; a regional manager cannot. Ask the store with request_par_change. If the deli manager does not act, it goes to their store manager."
       : "This person changes their own store's pars with set_par.",
   };
+}
+
+// ---------------------------------------------------------------------------
+// Asking a store to change a par, and what happens if it does not
+// ---------------------------------------------------------------------------
+
+/** How long a request waits with the deli manager before it goes to the store manager. */
+const ESCALATE_AFTER_MINUTES = 5;
+
+const REQUEST_SELECT = `select r.*, extract(epoch from now() - r.created_at)::int as age_s from par_requests r`;
+
+async function storePeople(orgId: string, store: number, who: "deli" | "store_manager"): Promise<{ id: string }[]> {
+  return leppy(
+    who === "deli"
+      ? "select id from users where org_id = $1 and not is_bot and str_nbr = $2 and role = 'dept_manager' and dept_cd = 'DLI'"
+      : "select id from users where org_id = $1 and not is_bot and str_nbr = $2 and role = 'store_manager'",
+    [orgId, store],
+  );
+}
+
+/**
+ * A deli regional manager asks a store to change a par. It goes to the
+ * store's deli manager. One open request per store and item: asking again
+ * returns the one already out.
+ */
+export async function requestParChange(user: User, input: { item: string; par: number; str_nbr: number; reason?: string }): Promise<Row> {
+  if (!isDeliRegional(user)) throw new NotAllowed("Only the deli regional manager asks a store to change a par.");
+  const stores = await allStores();
+  const s = stores.get(input.str_nbr);
+  if (!s) return { ok: false, problem: `There is no store ${input.str_nbr}.` };
+  if (s.rgn_cd !== user.rgn_cd) throw new NotAllowed(`${s.name} is in another region.`);
+  if (!Number.isInteger(input.par) || input.par < 0) return { ok: false, problem: "A par is a whole number of items to make each day." };
+  const lines = (await parReport(user.org_id, [s.number])).byStore.get(s.number) ?? [];
+  const matches = pick(lines, input.item);
+  if (matches.length !== 1) return { ok: false, problem: matches.length ? `"${input.item}" could be more than one item. Ask which.` : `No deli item made at ${s.name} matches "${input.item}".`, items: (matches.length ? matches : lines).map((l) => l.item) };
+  const line = matches[0]!;
+  const now = (await currentPars(user.org_id, [s.number])).get(`${s.number}:${line.itm_nbr}`)?.par ?? line.par;
+  if (now === input.par) return { ok: true, asked: false, what_happened: `${s.name}'s ${line.item} par is already ${now}. Nothing to ask.` };
+
+  const [open] = await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.str_nbr = $2 and r.itm_nbr = $3 and r.status in ('asked', 'escalated')`, [user.org_id, s.number, line.itm_nbr]);
+  if (open) return { ok: true, asked: false, request_id: Number(open.id), what_happened: `${s.name} has already been asked to change its ${line.item} par to ${open.to_par}, and it is ${open.status === "escalated" ? "now with the store manager" : "with the deli manager"}. It was not asked again.` };
+
+  const reason = input.reason?.trim().slice(0, 200) || null;
+  const [row] = await leppy<{ id: string }>(
+    "insert into par_requests (org_id, rgn_cd, str_nbr, itm_nbr, itm_name, from_par, to_par, reason, asked_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict do nothing returning id",
+    [user.org_id, s.rgn_cd, s.number, line.itm_nbr, line.item, now, input.par, reason, user.id],
+  );
+  if (!row) return { ok: true, asked: false, what_happened: `${s.name} was just asked about its ${line.item} par. It was not asked again.` };
+  const why = effect({ ...line, par: now }, input.par);
+  const body = `Your regional manager is asking you to change the ${line.item} par at ${s.name} from ${now} to ${input.par}. ${why}${reason ? ` They said: "${reason}".` : ""} Reply yes to change it, or tell me why not.`.replace(/\s+/g, " ");
+  const deli = await storePeople(user.org_id, s.number, "deli");
+  let told = 0;
+  for (const p of deli) if ((await notifyUser(p.id, { kind: "par_request", ref: `par_request:${row.id}`, body })).recorded) told++;
+  return {
+    ok: true,
+    asked: true,
+    request_id: Number(row.id),
+    store: s.name,
+    item: line.item,
+    from: now,
+    to: input.par,
+    sent_to: told ? `${told} deli manager${told === 1 ? "" : "s"} at ${s.name}` : `nobody yet: no one holds the deli manager job at ${s.name}`,
+    what_next: `If the deli manager has not acted in ${ESCALATE_AFTER_MINUTES} minutes it goes to the store manager by itself.`,
+  };
+}
+
+/**
+ * The store answers a regional manager's request. The deli manager answers
+ * while it is with them; the store manager once it has been escalated, or at
+ * any time. Yes makes the change in the answerer's name. First answer wins.
+ */
+export async function answerParRequest(user: User, input: { request_id?: number; the_only_open_one?: boolean; answer: "yes" | "no"; note?: string }): Promise<Row> {
+  const atStore = user.role === "store_manager" || (user.role === "dept_manager" && user.dept_cd === "DLI");
+  if (!atStore || user.str_nbr == null) throw new NotAllowed("A par request is answered by the store's deli manager or store manager.");
+  const open = await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.str_nbr = $2 and r.status in ('asked', 'escalated') order by r.created_at`, [user.org_id, user.str_nbr]);
+  let r = input.request_id != null ? open.find((x) => Number(x.id) === input.request_id) : open.length === 1 ? open[0] : undefined;
+  if (!r && input.request_id != null) {
+    const [any] = await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.id = $2`, [user.org_id, input.request_id]);
+    if (!any || Number(any.str_nbr) !== user.str_nbr) return { ok: false, problem: "There is no par request with that number for this store." };
+    return { ok: true, changed: false, what_happened: `That request was already ${any.status === "done" ? "done" : any.status}. Nothing changed.` };
+  }
+  if (!r) return open.length ? { ok: false, problem: "More than one par request is waiting. Ask which.", waiting: open.map((x) => ({ request_id: Number(x.id), item: x.itm_name, to: x.to_par })) } : { ok: false, problem: "No par request is waiting for this store." };
+  const stores = await allStores();
+  const name = stores.get(user.str_nbr)?.name ?? `store ${user.str_nbr}`;
+
+  if (input.answer === "no") {
+    const note = input.note?.trim().slice(0, 200) || null;
+    if (!note) return { ok: false, problem: "Ask them why not, in a few words, so their regional manager knows." };
+    const claimed = await leppy("update par_requests set status = 'declined', answered_by = $2, answered_at = now(), answer_note = $3 where id = $1 and status in ('asked', 'escalated') returning id", [r.id, user.id, note]);
+    if (!claimed.length) return { ok: true, changed: false, what_happened: "Someone else at the store answered that request first. Nothing changed." };
+    await notifyUser(r.asked_by, { kind: "par_request_answered", ref: `par_request:${r.id}:no`, body: `${name} is keeping its ${r.itm_name} par at ${r.from_par}, not changing to ${r.to_par}. The ${describeRole(user).split(" at ")[0]} said: "${note}". Reply escalate to take it to the store manager.` });
+    return { ok: true, changed: false, declined: true, what_happened: `Told their regional manager the par stays at ${r.from_par}, and why.` };
+  }
+  const claimed = await leppy("update par_requests set status = 'done', answered_by = $2, answered_at = now(), answer_note = $3 where id = $1 and status in ('asked', 'escalated') returning id", [r.id, user.id, input.note?.trim().slice(0, 200) || null]);
+  if (!claimed.length) return { ok: true, changed: false, what_happened: "Someone else at the store answered that request first. Nothing changed." };
+  const done = await setPar(user, { item: String(r.itm_nbr), par: Number(r.to_par), reason: "asked for by the regional manager" }, { tellRegional: false });
+  await notifyUser(r.asked_by, { kind: "par_request_answered", ref: `par_request:${r.id}:yes`, body: `${name} has changed its ${r.itm_name} par from ${r.from_par} to ${r.to_par}, as you asked.` });
+  return { ...done, request_id: Number(r.id), as_asked_by: "their regional manager" };
+}
+
+/** Send one waiting request on to the store manager. Returns false when it was no longer waiting. */
+async function escalate(r: Row, why: string): Promise<boolean> {
+  const claimed = await leppy("update par_requests set status = 'escalated', escalated_at = now() where id = $1 and status in ('asked', 'declined') returning id", [r.id]);
+  if (!claimed.length) return false;
+  const stores = await allStores();
+  const name = stores.get(Number(r.str_nbr))?.name ?? `store ${r.str_nbr}`;
+  const body = `Your regional manager asked for the ${r.itm_name} par at ${name} to change from ${r.from_par} to ${r.to_par}${r.reason ? ` ("${r.reason}")` : ""}. ${why} As store manager, reply yes to change it, or tell me why not.`;
+  for (const p of await storePeople(r.org_id, Number(r.str_nbr), "store_manager")) await notifyUser(p.id, { kind: "par_request", ref: `par_request:${r.id}:store_manager`, body });
+  return true;
+}
+
+/** A regional manager's own requests, and escalating one to the store manager. */
+export async function parRequests(user: User, input: { escalate?: number } = {}): Promise<Row> {
+  const stores = await allStores();
+  if (input.escalate != null) {
+    if (!isDeliRegional(user)) throw new NotAllowed("Only the deli regional manager escalates a par request.");
+    const [r] = await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.id = $2 and r.rgn_cd = $3`, [user.org_id, input.escalate, user.rgn_cd]);
+    if (!r) return { ok: false, problem: "There is no par request with that number in this region." };
+    if (r.status === "escalated") return { ok: true, escalated: false, what_happened: "That request is already with the store manager. Nothing changed." };
+    if (r.status === "done") return { ok: true, escalated: false, what_happened: "The store has already made that change. Nothing to escalate." };
+    const went = await escalate(r, r.status === "declined" ? `The deli manager said no: "${r.answer_note}".` : "The deli manager has not acted on it.");
+    return { ok: true, escalated: went, what_happened: went ? `It is now with the store manager at ${stores.get(Number(r.str_nbr))?.name}.` : "It was answered a moment ago. Nothing changed." };
+  }
+  const rows = isDeliRegional(user)
+    ? await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.rgn_cd = $2 order by r.created_at desc limit 20`, [user.org_id, user.rgn_cd])
+    : await leppy(`${REQUEST_SELECT} where r.org_id = $1 and r.str_nbr = $2 order by r.created_at desc limit 20`, [user.org_id, user.str_nbr]);
+  const words: Record<string, string> = { asked: "with the deli manager", escalated: "with the store manager", done: "changed", declined: "declined by the store" };
+  return {
+    ok: true,
+    requests: rows.map((r) => ({ request_id: Number(r.id), store: stores.get(Number(r.str_nbr))?.name, item: r.itm_name, from: r.from_par, to: r.to_par, status: words[r.status] ?? r.status, why_not: r.answer_note ?? undefined, asked_minutes_ago: Math.round(Number(r.age_s) / 60) })),
+  };
+}
+
+/** Called by the clock: requests the deli manager has sat on go to the store manager, and the asker is told. */
+export async function escalateStaleParRequests(): Promise<number> {
+  const stale = await leppy(`${REQUEST_SELECT} where r.status = 'asked' and r.created_at < now() - make_interval(mins => $1)`, [ESCALATE_AFTER_MINUTES]);
+  const stores = await allStores();
+  let n = 0;
+  for (const r of stale) {
+    if (!(await escalate(r, `The deli manager has not acted on it in ${ESCALATE_AFTER_MINUTES} minutes.`))) continue;
+    n++;
+    await notifyUser(r.asked_by, { kind: "par_request_escalated", ref: `par_request:${r.id}:escalated`, body: `${stores.get(Number(r.str_nbr))?.name}'s deli manager has not acted on the ${r.itm_name} par, so it has gone to their store manager.` });
+  }
+  return n;
 }
