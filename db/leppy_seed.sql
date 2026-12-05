@@ -23,11 +23,13 @@ insert into _str values
 -- ---------------------------------------------------------------------------
 -- The deck: 36 slots.
 --
--- Dealt store by store across the three regions, produce then deli, with each
--- region's manager right after its first store. The first nine people make
--- three working regions: a produce manager, a deli manager and a regional
--- manager in each. Store managers are dealt last. After 36 people the deck
--- starts again and roles are shared.
+-- Dealt one region at a time, so a small group all lands in the same region
+-- and can work with each other: with five people there is already a produce
+-- manager, a deli manager and their regional manager at Kitsilano, plus a
+-- second store. A big room fills all three regions. Within a region the first
+-- store's two managers come first, then the regional manager, then the other
+-- stores, then the store managers. After 36 people the deck starts again and
+-- roles are shared.
 --
 -- Kitsilano produce is the first slot dealt.
 -- ---------------------------------------------------------------------------
@@ -35,16 +37,16 @@ insert into _str values
 insert into slots (org_id, seq, role, rgn_cd, str_nbr, dept_cd)
 select o.id, d.seq, d.role, d.rgn_cd, d.str_nbr, d.dept_cd
 from orgs o, (
-  select pos * 100 + rgn_ord * 10 + 1 as seq, 'dept_manager' as role, rgn_cd, str_nbr, 'PRD' as dept_cd
+  select rgn_ord * 1000 + pos * 10 + 1 as seq, 'dept_manager' as role, rgn_cd, str_nbr, 'PRD' as dept_cd
   from _str where pos < 4
   union all
-  select pos * 100 + rgn_ord * 10 + 2, 'dept_manager', rgn_cd, str_nbr, 'DLI'
+  select rgn_ord * 1000 + pos * 10 + 2, 'dept_manager', rgn_cd, str_nbr, 'DLI'
   from _str
   union all
-  select 100 + rgn_ord * 10 + 3, 'regional_manager', rgn_cd, null, null
+  select rgn_ord * 1000 + 13, 'regional_manager', rgn_cd, null, null
   from _str where pos = 1
   union all
-  select 1000 + pos * 100 + rgn_ord * 10, 'store_manager', rgn_cd, str_nbr, null
+  select rgn_ord * 1000 + 500 + pos, 'store_manager', rgn_cd, str_nbr, null
   from _str
 ) d
 where o.name = 'FreshyMart';

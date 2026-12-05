@@ -22,7 +22,11 @@ export default defineTool({
     if (user.is_gm) return { ok: true, unlocked: true, result: "already_unlocked", what_happened: "This person is already a game master. Nothing was changed." };
     const secret = process.env.LEPPY_GM_PASSPHRASE?.trim();
     // With no passphrase configured nobody can unlock; the answer is the same as for a wrong guess.
-    if (!secret || !matches(passphrase.trim(), secret)) return { ok: false, unlocked: false, problem: "That passphrase did not work. Game-master commands stay locked." };
+    // People type it in different ways ("gm unlock <phrase>", with capitals, in quotes).
+    const guess = passphrase.trim().replace(/^gm\s*unlock[\s:]*/i, "").replace(/^["'“”]+|["'“”.]+$/g, "").trim();
+    // Lengths only, never the words: enough to tell a missing setting from a wrong guess.
+    console.log(`gm_unlock: configured=${secret ? secret.length : 0} guess=${guess.length}`);
+    if (!secret || !(matches(guess, secret) || matches(guess.toLowerCase(), secret.toLowerCase()))) return { ok: false, unlocked: false, problem: "That passphrase did not work. Game-master commands stay locked." };
     try {
       await leppy("update users set is_gm = true where id = $1", [user.id]);
     } catch {
