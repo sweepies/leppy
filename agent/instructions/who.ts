@@ -78,7 +78,7 @@ export default defineDynamic(async (ctx) => {
       ...(u.role === "regional_manager" && u.dept_cd
         ? [`- They look after ${dept(u.dept_cd)} only, across the stores in their region. ${dept(u.dept_cd === "PRD" ? "DLI" : "PRD", true)} claims, instructions, prices and transfers belong to the region's ${dept(u.dept_cd === "PRD" ? "DLI" : "PRD")} regional manager.`]
         : []),
-      u.name ? `- Their name is ${u.name}. Use it now and then, the way a colleague would.` : "- You do not know their name yet.",
+      u.name ? `- Their name is ${u.name}. Use it in a welcome and now and then after that, the way a colleague would, not in every text.` : "- You do not know their name yet.",
       u.is_gm
         ? "- They ARE a game master. \"stats\", \"recall ...\", \"the trucks are here\", \"pause\" and \"resume\" are theirs to use: call `gm_command` every time, never answer from memory, and report the result in one short text."
         : "- They are not a game master. Asked for a game-master command (stats, a recall, pausing texts), say you cannot do that.",
