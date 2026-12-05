@@ -5,6 +5,7 @@ node = "24.22.1"
 pnpm = "12.26.0"
 "npm:vercel" = "68.6.0"
 age = "1.4.0"
+"npm:wrangler" = "4.171.0"
 
 # Secrets come from fnox.toml (age-encrypted). A task gets the keys it lists.
 [secrets.fnox]
@@ -55,3 +56,8 @@ run = "node scripts/build-form-template.mjs"
 description = "Play the demo's whole story as three made-up people through Leppy's tools and check each step"
 secrets = ["DATABASE_URL", "DATABASE_URL_UNPOOLED", "LEGACY_DATABASE_URL", "KEIKI_API_KEY"]
 run = "pnpm exec tsx scripts/rehearse.ts"
+
+[tasks."clock:deploy"]
+description = "Deploy the Cloudflare Worker that calls Leppy's clock every minute"
+dir = "clock-worker"
+run = "fnox -P cloudflare exec -- wrangler deploy"

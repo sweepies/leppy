@@ -1,0 +1,13 @@
+# A Cloudflare Worker whose only job is to call Leppy's clock once a minute.
+# Vercel's Hobby plan cannot run a job that often; Cloudflare's free plan can.
+# Deploy with `mise run clock:deploy`.
+name = "leppy-clock"
+main = "index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+TICK_URL = "https://leppy-ten.vercel.app/tick"
