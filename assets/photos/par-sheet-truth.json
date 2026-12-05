@@ -1,0 +1,17 @@
+{
+  "note": "What the two par sheet photos show. Use it to check Leppy's reading of them. null means the cell is blank.",
+  "store": 12,
+  "department": "DELI",
+  "week_of": "Monday 30 November 2026",
+  "prepared_by": "Sam K.",
+  "days": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"],
+  "items": [
+    { "item": 20001001, "product": "Turkey Club Sandwich",    "par": [40, 40, 40, 40, 40, 40, 40], "made": [40, 40, 38, 40, 42, null, null] },
+    { "item": 20001002, "product": "Italian Sub Sandwich",    "par": [20, 20, 20, 20, 20, 20, 20], "made": [20, 20, 20, 22, 20, null, null] },
+    { "item": 20001003, "product": "Veg Wrap",                "par": [14, 14, 14, 14, 14, 14, 14], "made": [14, 12, 14, 14, 15, null, null] },
+    { "item": 20001004, "product": "California Roll 8 pc",    "par": [20, 20, 20, 20, 20, 20, 20], "made": [20, 20, 18, 20, 20, null, null] },
+    { "item": 20001005, "product": "Spicy Tuna Roll 8 pc",    "par": [16, 16, 16, 16, 16, 16, 16], "made": [16, 16, 16, 14, 16, null, null] },
+    { "item": 20001010, "product": "Sandwich Platter, Large", "par": [null, null, null, null, null, null, null], "made": [null, 2, null, null, 3, null, null] },
+    { "item": 20001011, "product": "Sushi Platter, Large",    "par": [null, null, null, null, null, null, null], "made": [null, null, 1, null, null, null, null] }
+  ]
+}
