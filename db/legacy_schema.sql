@@ -106,6 +106,15 @@ create table legacy.po_dtl (
   primary key (po_nbr, ln_nbr)
 );
 
+-- Cases on hand per store and item, from the last count.
+create table legacy.inv_oh (
+  str_nbr     numeric(4)   not null references legacy.str_mstr,
+  itm_nbr     numeric(8)   not null references legacy.itm_mstr,
+  oh_cs_qty   numeric(7,1) not null,           -- cases on hand
+  lst_cnt_dt  numeric(8)   not null,           -- date of the count
+  primary key (str_nbr, itm_nbr)
+);
+
 create table legacy.ctrg_ord (
   ord_nbr   numeric(9)   primary key,
   str_nbr   numeric(4)   not null references legacy.str_mstr,

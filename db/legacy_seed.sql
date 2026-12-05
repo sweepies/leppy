@@ -145,11 +145,17 @@ group by d.str_nbr, d.dt, i.dept_cd;
 -- Deli shrink: whatever was made to par and not sold.
 insert into legacy.shrk_dly (str_nbr, bus_dt, itm_nbr, rsn_cd, shrk_qty, shrk_amt)
 select d.str_nbr, to_char(d.dt, 'YYYYMMDD')::numeric, d.itm_nbr, 'EX',
-       d.par - d.sold,
-       round((d.par - d.sold) * i.cs_cst_amt / i.cs_pk_qty, 2)
+       g.logged,
+       round(g.logged * i.cs_cst_amt / i.cs_pk_qty, 2)
 from _day d
 join legacy.itm_mstr i using (itm_nbr)
-where d.par > d.sold;
+-- Kerrisdale (store 16) only logs about half the turkey clubs it throws out.
+-- The par sheets say 36 made, the tills say about 25 sold, and the waste log
+-- accounts for 5 of the other 11. Only someone holding both can see it.
+cross join lateral (
+  select case when d.str_nbr = 16 and d.itm_nbr = 20001001 then round((d.par - d.sold) * 0.45) else d.par - d.sold end as logged
+) g
+where d.par > d.sold and g.logged > 0;
 
 -- Produce shrink: 4% spoilage normally. Earthy Boys romaine jumps to 15% at
 -- every store for the last 7 days, which is the cross-store pattern.
@@ -168,6 +174,19 @@ from (
   where d.par is null
 ) s
 where s.qty > 0;
+
+-- Cases on hand this morning, before today's delivery: about a day and a half
+-- of sales. One store in each region is sitting on far more romaine than it
+-- sells (Point Grey, Commercial Drive, Ambleside), which is what a store that
+-- was shorted can borrow from.
+insert into legacy.inv_oh (str_nbr, itm_nbr, oh_cs_qty, lst_cnt_dt)
+select d.str_nbr, d.itm_nbr,
+       round(avg(d.sold) / i.cs_pk_qty * case when d.itm_nbr = 40001001 and d.str_nbr in (14, 27, 43) then 5.0 else 1.5 end, 1),
+       to_char((select d from _today) - 1, 'YYYYMMDD')::numeric
+from _day d
+join legacy.itm_mstr i using (itm_nbr)
+where i.dept_cd = 'PRD'
+group by d.str_nbr, d.itm_nbr, i.cs_pk_qty;
 
 drop table _day, _dmd;
 
