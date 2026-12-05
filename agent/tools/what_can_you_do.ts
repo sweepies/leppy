@@ -44,7 +44,7 @@ export default defineTool({
     await acknowledge(
       ctx,
       "after-cards",
-      `You're ${youAre}. ${welcome.try_this ?? "Text me anything from the cards."}${justJoined && !user.name ? " And what should I call you?" : ""}\n\nEverything I can do, and how to try each job: ${GUIDE_URL}${board ? `\n\nYour board, with sample paperwork to send me: ${board}` : ""}`,
+      `You're ${youAre}. ${welcome.try_this ?? "Text me anything from the cards."}${justJoined && !user.name ? " And what should I call you?" : ""}\n\nHeads up: this demo works best with several people. Each person is dealt a job at FreshyMart and they all interact through me, so get someone next to you to text me too.\n\nEverything I can do, and how to try each job: ${GUIDE_URL}${board ? `\n\nYour board, with sample paperwork to send me: ${board}` : ""}`,
     );
     return { sent_as_cards: true as const, ...rest };
   },

@@ -196,7 +196,7 @@ export async function sendCards(ctx: TurnCtx, cards: Card[]): Promise<CardsResul
  * cannot go out (too few, not on iMessage), the result is returned untouched
  * and the model answers in text as usual.
  */
-export async function answerWithCards<T extends object>(ctx: TurnCtx, format: "cards" | "text", result: T, build: (result: T) => Card[]): Promise<T & { sent_as_cards?: true }> {
+export async function answerWithCards<T extends object>(ctx: TurnCtx, format: "cards" | "text", result: T, build: (result: T) => Card[]): Promise<T & { sent_as_cards?: boolean; answer_as?: string }> {
   if (format !== "cards" || (result as { ok?: boolean }).ok === false) return result;
   let cards: Card[] = [];
   try {
@@ -204,12 +204,14 @@ export async function answerWithCards<T extends object>(ctx: TurnCtx, format: "c
   } catch (error) {
     console.error("cards could not be built:", error);
   }
-  if (cards.length < 4) return result;
+  // Too little for a stack: the model answers in text, and is told so, or it may say the answer is "in the cards".
+  const asText = { ...result, sent_as_cards: false, answer_as: "No cards were sent for this answer. Give it as an ordinary text and do not mention cards." };
+  if (cards.length < 4) return asText;
   // A tapback says "on it" while the cards are drawn, without spending a text.
   void tapback(ctx);
   const sent = await sendCards(ctx, cards);
   // Either the cards went out, or Keiki texted the same content in their place.
-  return sent.delivered || sent.sent_as_text ? { ...result, sent_as_cards: true } : result;
+  return sent.delivered || sent.sent_as_text ? { ...result, sent_as_cards: true } : asText;
 }
 
 export const sentAsCards = (output: unknown) => (output as { sent_as_cards?: boolean } | null)?.sent_as_cards === true;
