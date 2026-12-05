@@ -1,5 +1,6 @@
 import { defineHook } from "eve/hooks";
-import { countTurn } from "../lib/caller";
+import { BOARD_AUTHENTICATOR } from "../lib/board-auth";
+import { OVER_CAP, TURN_CAP, countTurn } from "../lib/caller";
 import { isNoticeTurn, turnClient } from "../lib/keiki";
 import { tickWatches } from "../lib/watch-clock";
 
@@ -7,9 +8,10 @@ import { tickWatches } from "../lib/watch-clock";
 // enthusiastic phone cannot spend the whole model budget. Past the ceiling the
 // person gets one fixed line, sent by code, and the model is never called.
 // Game masters are exempt, and notices from Leppy's own server do not count.
-
-const CAP = Number(process.env.LEPPY_TURN_CAP ?? 40);
-const OVER_CAP = "That's the limit for one person in this demo. Thanks for trying Leppy!";
+//
+// A question asked on the board counts against the same ceiling. There the
+// line is shown by the page (agent/lib/board.ts sends it with the board), since
+// a cancelled turn has no reply and there is no Keiki turn to send it through.
 
 export default defineHook({
   events: {
@@ -23,8 +25,8 @@ export default defineHook({
       // lets Leppy text them again. Someone on their first turn has no row yet;
       // my_status creates it.
       // The same query hands the person to the first model call of the turn (lib/caller.ts).
-      const u = await countTurn(phone);
-      if (!u || u.is_gm || u.turns <= CAP) return;
+      const u = await countTurn(phone, ctx.session.auth.current?.authenticator !== BOARD_AUTHENTICATOR);
+      if (!u || u.is_gm || u.turns <= TURN_CAP) return;
       const keiki = turnClient(ctx);
       if (keiki) {
         await keiki.message(OVER_CAP, { idempotencyKey: `${ctx.turn!.id}:cap` });

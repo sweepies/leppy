@@ -52,12 +52,20 @@ export function callerNow(phone: string): Promise<Caller> {
  * turn hook calls this once, so the first model call of the turn needs no
  * query of its own. Null when the phone has no row yet.
  */
-export async function countTurn(phone: string): Promise<(User & { turns: number }) | null> {
-  const rows = await leppy<User & { turns: number; waiting: number }>(`update users u set turns = turns + 1, last_seen_at = now() where phone = $1 returning u.*, ${QUERY}`, [phone]);
+export async function countTurn(phone: string, texted = true): Promise<(User & { turns: number }) | null> {
+  // last_seen_at is when the person last texted, which is what lets Leppy text
+  // them again (lib/notify.ts). A question asked on the board is a turn, but it
+  // is not a text, so it leaves that alone.
+  const rows = await leppy<User & { turns: number; waiting: number }>(`update users u set turns = turns + 1${texted ? ", last_seen_at = now()" : ""} where phone = $1 returning u.*, ${QUERY}`, [phone]);
   if (!rows[0]) return null;
   void keep(phone, Promise.resolve(split(rows[0])));
   return rows[0];
 }
+
+/** How many turns one person can take in the demo, by text and on their board together. Game masters are exempt. */
+export const TURN_CAP = Number(process.env.LEPPY_TURN_CAP ?? 40);
+/** What a person past the cap is told, by text or on their board. */
+export const OVER_CAP = "That's the limit for one person in this demo. Thanks for trying Leppy!";
 
 /** The one of five jobs a person holds. A regional manager with no department (older rows) counts as neither here. */
 export function jobOf(user: Pick<User, "role" | "dept_cd">): Job | null {

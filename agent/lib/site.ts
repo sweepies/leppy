@@ -5,6 +5,11 @@ export const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : "http://localhost:3000";
 
+// The address of the deployment that is answering. On production it is the
+// site itself; on a preview deployment it is that preview, so a board link
+// made there opens there.
+export const DEPLOYMENT_URL = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : SITE_URL;
+
 // Keiki's shared iMessage number and this agent's join code on it.
 export const LEPPY_NUMBER = "+17796251378";
 export const LEPPY_JOIN_CODE = "9L55KH";

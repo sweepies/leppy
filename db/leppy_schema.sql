@@ -631,3 +631,26 @@ create table if not exists voice_transcripts (
   created_at  timestamptz not null default now(),
   primary key (org_id, audio_sha)
 );
+
+-- board
+-- The board: the web view Leppy texts a link to. A link is a single-use token
+-- good for 15 minutes; opening it sets a cookie naming a session good for 12
+-- hours. Only hashes are stored, so a copy of these tables opens nothing.
+-- Both rows hold the phone number and nothing about the job: every request
+-- reads `users`, so a job swap by text re-scopes the board at once.
+create table if not exists board_links (
+  token_hash  text primary key,               -- sha-256 of the token in the link
+  phone       text not null,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null,
+  used_at     timestamptz                     -- set once, by the POST that redeems it
+);
+create index if not exists board_links_phone on board_links (phone, created_at);
+
+create table if not exists board_sessions (
+  id_hash     text primary key,               -- sha-256 of the id in the cookie
+  phone       text not null,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null
+);
+create index if not exists board_sessions_phone on board_sessions (phone);
