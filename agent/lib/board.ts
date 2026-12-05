@@ -80,7 +80,7 @@ const short = (name: unknown) => String(name ?? "").replace(/^FRESHYMART\s+/i, "
 // Needs you
 // ---------------------------------------------------------------------------
 
-/** A button on the board. `act` names one entry of ACTIONS in agent/channels/board.ts; the page never names a tool. */
+/** A button on the board. `act` names one entry of CALLS in agent/channels/board.ts; the page never names a tool. */
 export interface Action {
   act: string;
   label: string;

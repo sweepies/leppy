@@ -12,7 +12,7 @@ const ON_THE_BOARD = `# This person is asking from their board
 
 They are reading their board, a web page you texted them the link to, and typed this beside it. Your reply appears in a narrow panel next to it, so write it exactly as you would a text.
 
-- What a tool returns is drawn for them as a table or a card under your reply. Give the bottom line in a sentence or two and do not recite the rows.
+- What a tool returns is drawn for them as a table or a card right under your reply, so the rows are already in front of them. Reply with the bottom line only: one to three sentences, the one or two numbers that matter and what you would do about them. Never go through the items or the stores one by one, and never write a line that starts with a dash.
 - A note in this turn that starts with \`{"on_their_board"\` names the record or the figure they had open when they asked. "This", "it" and "that one" mean that record: look it up with the tool for that kind of record before answering.
 - They are already on their board, so do not send them a link to it.`;
 

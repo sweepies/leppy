@@ -80,7 +80,7 @@ const words = (v: unknown, max: number): string | undefined => (typeof v === "st
  * tool runs and with what is decided here. The tool then checks, as it does
  * for a text, that this person may do it, and says so when it is a repeat.
  */
-const ACTIONS: Record<string, (p: Press) => [tool: string, input: Row] | null> = {
+const CALLS: Record<string, (p: Press) => [tool: string, input: Row] | null> = {
   approve_claim: (p) => (whole(p.id) ? ["decide_claim", { claim_id: whole(p.id), decision: "approve" }] : null),
   deny_claim: (p) => (whole(p.id) ? ["decide_claim", { claim_id: whole(p.id), decision: "deny", reason: words(p.note, 300) }] : null),
   // Every waiting claim that includes one item: the group a cross-store pattern makes.
@@ -103,24 +103,82 @@ const ACTIONS: Record<string, (p: Press) => [tool: string, input: Row] | null> =
   resume_texts: () => ["gm_command", { command: "resume" }],
 };
 
-/** One line for the person from what a tool returned, the same facts Leppy would text. */
-function saysOf(out: Row): string {
-  const already = Array.isArray(out.already_decided) ? (out.already_decided as Row[])[0] : undefined;
-  if (already && !out.decided_count) return `Nothing changed: claim ${already.claim_id} was already ${already.status}, by ${already.decided_by}, ${already.decided}.`;
-  for (const key of ["what_happened", "say", "problem"]) if (typeof out[key] === "string" && out[key]) return out[key] as string;
-  if (out.decided === true) return out.decision === "match" ? `Matching ${out.competitor} on ${out.item}. The store has been told, and the price change has gone to your stores as a task.` : `Holding the price on ${out.item}. The store has been told.`;
-  if (out.changed === true && out.answer) return out.answer === "yes" ? `Done: ${out.told ?? "they"} has been told.` : `Declined: ${out.told ?? "they"} has been told.`;
-  if (typeof out.summary === "string") return out.summary;
+const dollars = (n: unknown) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * What the person is told after a press. The tools' own sentences are written
+ * for the model to pass on ("their regional manager"); the board speaks to the
+ * person, so each tool's result is said here from its facts, and a result that
+ * changed nothing says who got there first and when.
+ */
+const SAYS: Record<string, (out: Row) => string | undefined> = {
+  decide_claim(out) {
+    if (out.nothing_pending) return "Those claims are no longer waiting. Nothing was changed.";
+    const done = (out.decided ?? []) as Row[];
+    const before = (out.already_decided ?? []) as Row[];
+    if (!done.length && before[0]) return `Nothing changed: claim ${before[0].claim_id} was already ${before[0].status}, by ${before[0].same_person ? "you" : before[0].decided_by}, ${before[0].decided}.`;
+    if (!done.length) return undefined;
+    const which = done.length === 1 ? `Claim ${done[0]!.claim_id} from ${done[0]!.store}` : `${done.length} claims`;
+    const also = before.length ? ` ${before.length} had already been decided and did not change.` : "";
+    return String(out.decision).startsWith("approved")
+      ? `${which} approved and sent to Accounts Payable, ${dollars(out.decided_total_dollars)}. ${done.length === 1 ? "The store has" : "The stores have"} been told.${also}`
+      : `${which} denied. ${done.length === 1 ? "The store has" : "The stores have"} been told why.${also}`;
+  },
+  price_reports(out) {
+    if (out.already_decided) return typeof out.say === "string" ? out.say : undefined;
+    if (out.decided !== true) return undefined;
+    return out.decision === "match" ? `Matching ${out.competitor} on ${out.item}. The store has been told, and the price change has gone to your stores as a task.` : `Holding the price on ${out.item}. The store has been told.`;
+  },
+  answer_par_request(out) {
+    if (out.changed === true) return `The ${out.item} par at ${out.store} is now ${out.now}, from tomorrow morning. Your regional manager has been told.`;
+    if (out.declined) return "Your regional manager has been told the par stays as it is, and why.";
+    return typeof out.what_happened === "string" ? out.what_happened : undefined;
+  },
+  request_par_change(out) {
+    if (out.asked === true) return `Asked ${out.store} to change its ${out.item} par from ${out.from} to ${out.to}. ${String(out.sent_to).startsWith("nobody") ? "Nobody holds the deli manager job there yet, so it waits for whoever takes it." : "If the deli manager has not acted in a few minutes it goes to the store manager."}`;
+    return typeof out.what_happened === "string" ? out.what_happened : undefined;
+  },
+  set_par(out) {
+    if (out.changed === true) return `The ${out.item} par is now ${out.now}, from ${out.was}. It starts tomorrow morning and is on the next par sheet printed.`;
+    return typeof out.what_happened === "string" ? out.what_happened : undefined;
+  },
+  answer_department_request(out) {
+    const told = String(out.told ?? "the manager who asked").replace(/^the /, "");
+    if (out.changed === true) return out.answer === "yes" ? `Set aside: ${out.cases} ${out.cases === 1 ? "case" : "cases"} of ${out.item}. The ${told} has been told.` : `Declined. The ${told} has been told.`;
+    if (out.changed === false) return "That request has already been answered. Nothing changed.";
+    return undefined;
+  },
+  mark_directive(out) {
+    const when = out.directive?.answered ? ` ${out.directive.answered}` : "";
+    if (out.result === "marked_done") return "Marked done. Whoever sent it sees that on their roll-up now.";
+    if (out.result === "marked_seen") return "Noted that you have read it.";
+    if (out.result === "already_done") return `This was already marked done${when}. Nothing was changed.`;
+    if (out.result === "already_seen") return `This was already noted as read${when}. Nothing was changed.`;
+    return undefined;
+  },
+  answer_policy_check(out) {
+    const about = ((out.changes ?? []) as Row[]).map((c) => c.about).join(", ");
+    if (out.result === "acknowledged") return `Recorded that you have read the ${about} change. Whoever announced it can see that.`;
+    if (out.result === "already_acknowledged") return "You had already acknowledged that change. Nothing changed.";
+    if (out.result === "nothing_waiting") return "No policy change is waiting for you to acknowledge.";
+    return undefined;
+  },
+};
+
+/** One line for the person from what a tool returned. */
+function saysOf(tool: string, out: Row): string {
+  const own = out.ok === false ? undefined : SAYS[tool]?.(out);
+  if (own) return own;
+  for (const key of ["what_happened", "say", "problem", "summary"]) if (typeof out[key] === "string" && out[key]) return out[key] as string;
   return out.ok === false ? "That could not be done just now." : "Done.";
 }
 
 /** Whether the press changed anything, so the page can tell a first tap from a repeat. */
 function changedBy(out: Row): boolean {
-  if (out.ok === false) return false;
+  if (out.ok === false || out.nothing_pending || out.nothing_changed || out.already_decided === true) return false;
   if (typeof out.decided_count === "number") return out.decided_count > 0;
-  for (const key of ["changed", "decided", "escalated"]) if (typeof out[key] === "boolean") return out[key] as boolean;
-  if (typeof out.result === "string") return !/^already|nothing|nobody/.test(out.result);
-  if (out.already_asked || out.already_set || out.repeat) return false;
+  for (const key of ["changed", "decided", "escalated", "asked"]) if (typeof out[key] === "boolean") return out[key] as boolean;
+  if (typeof out.result === "string") return !/^already|^nothing|^nobody/.test(out.result);
   return true;
 }
 
@@ -130,15 +188,19 @@ async function press(request: Request, invokeTool: InvokeToolFn): Promise<Respon
   const user = await person(request);
   if (!user) return signedOut();
   const body = (await request.json().catch(() => null)) as Press | null;
-  const call = body && typeof body.act === "string" ? ACTIONS[body.act]?.(body) : null;
+  const call = body && typeof body.act === "string" ? CALLS[body.act]?.(body) : null;
   if (!call) return json({ ok: false, says: "That button is not one the board knows." }, 400);
   const [tool, input] = call;
   const ran = await invokeTool(tool, input, { auth: { authenticator: BOARD_AUTHENTICATOR, principalId: user.phone, principalType: "user", attributes: {} } });
-  // A tool that refuses the person (the wrong job, another store's record) fails with its reason.
-  if (ran.outcome === "failed") return json({ ok: false, changed: false, says: ran.error.message || "That could not be done just now." });
+  // A tool that refuses the person (the wrong job, another store's record) throws, and Eve reports
+  // the failure without its words. Whatever the reason, nothing was changed.
+  if (ran.outcome === "failed") {
+    console.error(`board: ${tool} failed for a ${user.role}:`, JSON.stringify(ran.error));
+    return json({ ok: false, changed: false, says: ran.error.name === "NotAllowed" ? "That is not yours to decide in the job you hold now. Nothing was changed." : "That could not be done, and nothing was changed. Ask Leppy about it instead." });
+  }
   if (ran.outcome === "rejected") return json({ ok: false, changed: false, says: "That cannot be done from the board. Ask Leppy instead." });
   const out = (ran.output ?? {}) as Row;
-  return json({ ok: out.ok !== false, changed: changedBy(out), says: saysOf(out), result: out });
+  return json({ ok: out.ok !== false, changed: changedBy(out), says: saysOf(tool, out) });
 }
 
 export default defineChannel({

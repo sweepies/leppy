@@ -53,7 +53,10 @@ export async function requireUser(ctx: TurnCtx): Promise<{ user: User; justJoine
 }
 
 /** Refuse with a message the model can pass on. */
-export class NotAllowed extends Error {}
+export class NotAllowed extends Error {
+  // Named, so code that only receives the error's name (a button on the board, run through Eve) can tell a refusal from a failure.
+  override name = "NotAllowed";
+}
 
 export function requireRole(user: User, ...roles: User["role"][]): void {
   if (!roles.includes(user.role)) throw new NotAllowed(`Only a ${roles.join(" or ").replaceAll("_", " ")} can do that. This person is a ${describeRole(user)}.`);

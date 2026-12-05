@@ -82,9 +82,52 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
     end.current?.scrollIntoView({ block: "end" });
   }, [agent.messages, busy, said, open]);
 
-  const lastMessage = agent.messages.at(-1);
+  return (
+    <AskPanel
+      me={me}
+      open={open}
+      chips={chips}
+      messages={agent.messages}
+      abouts={abouts}
+      busy={busy}
+      blocked={blocked}
+      looking={activity(agent.view).kind === "calling"}
+      said={said ?? (overCap ? overCapSays : null)}
+      failed={agent.error !== undefined && !busy}
+      overCap={overCap}
+      draft={draft}
+      onDraft={setDraft}
+      onSend={(text) => send(text)}
+      onClose={onClose}
+      end={end}
+    />
+  );
+}
+
+interface PanelProps {
+  me: R;
+  open: boolean;
+  chips: string[];
+  messages: readonly EveMessage[];
+  abouts: Record<number, string>;
+  busy: boolean;
+  blocked: boolean;
+  looking: boolean;
+  said: string | null;
+  failed: boolean;
+  overCap: boolean;
+  draft: string;
+  onDraft: (text: string) => void;
+  onSend: (text: string) => void;
+  onClose: () => void;
+  end?: Ref<HTMLDivElement>;
+}
+
+/** The panel as it is drawn, from a conversation's messages. */
+export function AskPanel({ me, open, chips, messages, abouts, busy, blocked, looking, said, failed, overCap, draft, onDraft, onSend, onClose, end }: PanelProps) {
+  const lastMessage = messages.at(-1);
+  // Until Leppy's message has something to show, say that it is working.
   const waiting = busy && (lastMessage?.role !== "assistant" || lastMessage.parts.every((p) => p.type === "reasoning"));
-  const now = activity(agent.view);
   let mine = -1;
 
   return (
@@ -100,19 +143,19 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
         </button>
       </header>
       <div className="talk" aria-live="polite">
-        {agent.messages.length === 0 ? (
+        {messages.length === 0 ? (
           <>
             <p className="hello">Ask about anything on your board, or tap a figure. Try:</p>
             <div className="chips">
               {chips.map((c) => (
-                <button key={c} type="button" className="chip" disabled={blocked} onClick={() => send(c)}>
+                <button key={c} type="button" className="chip" disabled={blocked} onClick={() => onSend(c)}>
                   {c}
                 </button>
               ))}
             </div>
           </>
         ) : null}
-        {agent.messages.map((m) => {
+        {messages.map((m) => {
           if (m.role === "user") mine += 1;
           return <Message key={m.id} message={m} about={m.role === "user" ? abouts[mine] : undefined} />;
         })}
@@ -120,13 +163,12 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
           <div className="tool" role="status">
             <div className="title">
               <span className="spin" aria-hidden="true" />
-              {now.kind === "calling" ? "Looking it up…" : "Leppy is thinking…"}
+              {looking ? "Looking it up…" : "Leppy is thinking…"}
             </div>
           </div>
         ) : null}
         {said ? <div className="bubble leppy">{said}</div> : null}
-        {overCap && !said ? <div className="bubble leppy">{overCapSays}</div> : null}
-        {agent.error && !busy ? (
+        {failed ? (
           <div className="bubble leppy" role="alert">
             Leppy could not answer just now. Try once more.
           </div>
@@ -136,14 +178,14 @@ export function Ask({ ref, me, open, chips, overCap, overCapSays, onClose, onSet
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          send(draft);
-          setDraft("");
+          onSend(draft);
+          onDraft("");
         }}
       >
         <label className="sr" htmlFor="ask-leppy">
           Ask Leppy
         </label>
-        <input id="ask-leppy" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={overCap ? "The demo's limit is reached" : "Ask Leppy…"} disabled={blocked} autoComplete="off" enterKeyHint="send" />
+        <input id="ask-leppy" value={draft} onChange={(e) => onDraft(e.target.value)} placeholder={overCap ? "The demo's limit is reached" : "Ask Leppy…"} disabled={blocked} autoComplete="off" enterKeyHint="send" />
         <button type="submit" className="btn primary" disabled={blocked || !draft.trim()}>
           Send
         </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { unread, type R } from "@/lib/format";
+import { cap, rows, unread, type R } from "@/lib/format";
 import { Ask, type AskHandle } from "./ask";
 import { BoardContext, type BoardActions, type Pressed } from "./ui";
 import { DeliManager, GameMaster, NeedsYou, ProduceManager, RegionalManager, Section, StoreManager } from "./views";
@@ -99,53 +99,10 @@ export function Board() {
   if (phase === "loading" || !board) return <Loading trouble={trouble} />;
 
   const me = board.me as R;
-  const view = (board.view ?? {}) as R;
-  const needCount = unread(board.needs) ? 0 : ((board.needs as R[]) ?? []).length;
 
   return (
     <BoardContext.Provider value={actions}>
-      <div className={`page${askOpen ? " with-ask" : ""}`}>
-        <header className="head">
-          <img className="me" src="/leppy-avatar.jpg" alt="Leppy" width={52} height={52} />
-          <div>
-            <h1>{me.name ? `${me.name}'s board` : "Your board"}</h1>
-            <p className="who">
-              <b>{String(me.role ?? "").replace(/^./, (c: string) => c.toUpperCase())}</b> · {me.place}
-              {me.is_gm ? " · game master" : ""}
-            </p>
-          </div>
-          <div className="chain">
-            <img src="/brand/logo.png" alt="FreshyMart" />
-            <div className="when">{board.story?.says}</div>
-          </div>
-        </header>
-
-        {trouble ? (
-          <p className="banner" role="status">
-            {trouble}
-          </p>
-        ) : null}
-        {updated ? (
-          <p className="result" role="status" style={{ marginBottom: 14 }}>
-            Leppy changed something. Your board is up to date.
-          </p>
-        ) : null}
-
-        <Section title="Needs you" count={needCount}>
-          <NeedsYou needs={board.needs} view={view} />
-        </Section>
-
-        {me.job === "produce_manager" ? <ProduceManager view={view} /> : null}
-        {me.job === "deli_manager" ? <DeliManager view={view} me={me} /> : null}
-        {me.job === "store_manager" ? <StoreManager view={view} me={me} /> : null}
-        {me.job === "produce_regional_manager" || me.job === "deli_regional_manager" ? <RegionalManager view={view} me={me} /> : null}
-        {board.gm ? <GameMaster gm={board.gm as R} /> : null}
-
-        <p className="small" style={{ marginTop: 28, textAlign: "center" }}>
-          FreshyMart is a fictional grocery chain made for this demo. Text Leppy &ldquo;swap&rdquo; to try another job; this board follows.
-        </p>
-      </div>
-
+      <BoardView board={board} trouble={trouble} updated={updated} askOpen={askOpen} />
       {askOpen ? null : (
         <button type="button" className="ask-open" onClick={() => setAskOpen(true)}>
           <img src="/leppy-avatar.jpg" alt="" width={38} height={38} />
@@ -170,6 +127,56 @@ export function Board() {
         }}
       />
     </BoardContext.Provider>
+  );
+}
+
+/** The board itself, drawn from one answer of GET /board/data: "Needs you", then the numbers, then recent history. */
+export function BoardView({ board, trouble, updated, askOpen }: { board: R; trouble: string | null; updated: boolean; askOpen: boolean }) {
+  const me = board.me as R;
+  const view = (board.view ?? {}) as R;
+  const needCount = unread(board.needs) ? 0 : ((board.needs as R[]) ?? []).length + rows(view.claims, "groups").length - rows(view.claims, "groups").reduce((n, g) => n + (g.claims as R[]).length, 0);
+  return (
+    <div className={`page${askOpen ? " with-ask" : ""}`}>
+      <header className="head">
+        <img className="me" src="/leppy-avatar.jpg" alt="Leppy" width={52} height={52} />
+        <div>
+          <h1>{me.name ? `${me.name}'s board` : "Your board"}</h1>
+          <p className="who">
+            <b>{cap(me.role)}</b> · {me.place}
+            {me.is_gm ? " · game master" : ""}
+          </p>
+        </div>
+        <div className="chain">
+          <img src="/brand/logo.png" alt="FreshyMart" />
+          <div className="when">{board.story?.says}</div>
+        </div>
+      </header>
+
+      {trouble ? (
+        <p className="banner" role="status">
+          {trouble}
+        </p>
+      ) : null}
+      {updated ? (
+        <p className="result" role="status" style={{ marginBottom: 14 }}>
+          Leppy changed something. Your board is up to date.
+        </p>
+      ) : null}
+
+      <Section title="Needs you" count={needCount}>
+        <NeedsYou needs={board.needs} view={view} />
+      </Section>
+
+      {me.job === "produce_manager" ? <ProduceManager view={view} /> : null}
+      {me.job === "deli_manager" ? <DeliManager view={view} me={me} /> : null}
+      {me.job === "store_manager" ? <StoreManager view={view} me={me} /> : null}
+      {me.job === "produce_regional_manager" || me.job === "deli_regional_manager" ? <RegionalManager view={view} me={me} /> : null}
+      {board.gm ? <GameMaster gm={board.gm as R} /> : null}
+
+      <p className="small" style={{ marginTop: 28, textAlign: "center" }}>
+        FreshyMart is a fictional grocery chain made for this demo. Text Leppy &ldquo;swap&rdquo; to try another job; this board follows.
+      </p>
+    </div>
   );
 }
 
