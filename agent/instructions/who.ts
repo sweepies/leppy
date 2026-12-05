@@ -31,6 +31,7 @@ export default defineDynamic(async (ctx) => {
       "These facts come from your own records as of this moment. They override anything said earlier in the conversation, which may be out of date: roles get swapped and locks get opened.",
       "",
       `- They are the ${describeRole(u)}${where}.`,
+      u.name ? `- Their name is ${u.name}. Use it now and then, the way a colleague would.` : "- You do not know their name yet.",
       u.is_gm
         ? "- They ARE a game master. \"stats\", \"recall ...\", \"the trucks are here\", \"pause\" and \"resume\" are theirs to use: call `gm_command` every time, never answer from memory."
         : "- They are not a game master.",
