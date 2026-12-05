@@ -44,12 +44,12 @@
       .tagline b { color: var(--ink); font-weight: 800; }
       .nos { font-size: 46px; font-weight: 700; color: var(--accent); margin-top: 30px; }
 
-      .for-big { font-size: 150px; font-weight: 800; letter-spacing: -5px; line-height: 1; }
+      .for-big { font-size: 108px; font-weight: 800; letter-spacing: -3.4px; line-height: 1.06; word-spacing: 0.06em; }
       .for-sub { font-size: 62px; font-weight: 600; color: var(--ink-soft); line-height: 1.2; margin-top: 30px; }
       .shops { display: flex; gap: 22px; margin-top: 70px; }
-      .shops i { width: 96px; height: 84px; border-radius: 16px; background: #fff; box-shadow: 0 10px 24px rgba(23, 64, 42, 0.1); position: relative; overflow: hidden; display: block; }
+      .shops i { width: 96px; height: 84px; border-radius: 16px; background: #fff; border: 5px solid var(--ink); box-shadow: 0 10px 24px rgba(23, 64, 42, 0.16); position: relative; overflow: hidden; display: block; }
       .shops i::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 26px; background: var(--ink); }
-      .shops i::after { content: ""; position: absolute; left: 36px; bottom: 0; width: 24px; height: 34px; border-radius: 6px 6px 0 0; background: var(--ring); }
+      .shops i::after { content: ""; position: absolute; left: 31px; bottom: 0; width: 24px; height: 30px; border-radius: 6px 6px 0 0; background: var(--ink); }
 
       .meet-1 { font-size: 78px; font-weight: 800; letter-spacing: -2.4px; line-height: 1.08; margin-top: 6px; word-spacing: 0.06em; }
       .meet-2 { font-size: 58px; font-weight: 600; color: var(--ink-soft); line-height: 1.15; margin-top: 26px; }
@@ -65,14 +65,14 @@
       /* The problem */
       .p-head { word-spacing: 0.08em; position: absolute; left: 120px; right: 120px; top: 120px; text-align: center; font-size: 92px; font-weight: 800; letter-spacing: -3px; line-height: 1.06; }
       .p-head.two { top: 96px; font-size: 84px; }
-      .node { position: absolute; top: 500px; width: 240px; height: 150px; border-radius: 30px; background: #fff; box-shadow: 0 20px 44px rgba(23, 64, 42, 0.1); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 34px; font-weight: 700; line-height: 1.1; padding: 0 16px; }
-      .node.via { background: #f8fbf8; color: var(--muted); border: 3px dashed #c6d6ca; box-shadow: none; }
-      .link { position: absolute; top: 572px; width: 48px; height: 6px; background: #c6d6ca; border-radius: 3px; }
+      .node { position: absolute; top: 500px; width: 240px; height: 150px; border-radius: 30px; background: #fff; border: 4px solid var(--ink); box-shadow: 0 20px 44px rgba(23, 64, 42, 0.16); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 34px; font-weight: 700; line-height: 1.1; padding: 0 16px; }
+      .node.via { background: #fff; color: var(--ink-soft); border: 4px dashed #5f7366; box-shadow: none; }
+      .link { position: absolute; top: 571px; width: 48px; height: 8px; background: #5f7366; }
       #decision { position: absolute; left: 130px; top: 408px; width: 220px; height: 64px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 30px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 24px rgba(224, 122, 63, 0.35); }
       #lost { position: absolute; left: 1670px; top: 392px; width: 100px; text-align: center; font-size: 84px; font-weight: 800; color: var(--accent); }
-      #back { position: absolute; left: 240px; top: 716px; width: 1440px; border-top: 6px dashed #b9cbbe; }
-      #back::before { content: ""; position: absolute; left: -6px; top: -21px; border: 18px solid transparent; border-left: 0; border-right: 26px solid #b9cbbe; }
-      #back-label { position: absolute; left: 0; right: 0; top: 748px; text-align: center; font-size: 46px; font-weight: 600; color: var(--ink-soft); }
+      #back { position: absolute; left: 240px; top: 716px; width: 1440px; border-top: 6px dashed #5f7366; }
+      #back::before { content: ""; position: absolute; left: -6px; top: -21px; border: 18px solid transparent; border-left: 0; border-right: 26px solid #5f7366; }
+      #back-label { position: absolute; left: 0; right: 0; top: 748px; text-align: center; font-size: 46px; font-weight: 700; color: var(--ink); }
 
       .crt { position: absolute; left: 130px; top: 330px; width: 740px; height: 470px; border-radius: 34px; background: #d9d3c1; padding: 26px; box-shadow: 0 30px 60px rgba(23, 64, 42, 0.2); }
       .crt .glass { width: 100%; height: 100%; border-radius: 18px; background: var(--crt) repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 2px, transparent 2px 5px); padding: 26px 28px; font-family: "Courier New", Courier, monospace; font-weight: 700; font-size: 23px; line-height: 1.5; color: var(--phosphor); white-space: pre; overflow: hidden; }
@@ -83,11 +83,11 @@
       .sitter { position: absolute; left: 770px; top: 500px; width: 300px; height: 340px; }
       .sitter .head { position: absolute; left: 80px; top: 0; width: 140px; height: 140px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 8px var(--paper); }
       .sitter .body { position: absolute; left: 0; top: 150px; width: 300px; height: 190px; border-radius: 130px 130px 30px 30px; background: var(--ink); box-shadow: 0 0 0 8px var(--paper); }
-      .p-label { position: absolute; top: 872px; text-align: center; font-size: 44px; font-weight: 600; color: var(--ink-soft); }
+      .p-label { position: absolute; top: 872px; text-align: center; font-size: 44px; font-weight: 700; color: var(--ink); }
 
       .p-soft { position: absolute; left: 120px; right: 120px; top: 150px; text-align: center; font-size: 62px; font-weight: 600; color: var(--ink-soft); line-height: 1.15; }
       .p-big { position: absolute; left: 120px; right: 120px; top: 320px; text-align: center; font-size: 150px; font-weight: 800; letter-spacing: -5px; line-height: 1; }
-      .level { position: absolute; left: 50%; height: 100px; border-radius: 26px; background: #fff; box-shadow: 0 16px 36px rgba(23, 64, 42, 0.1); display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 700; }
+      .level { position: absolute; left: 50%; height: 100px; border-radius: 26px; background: var(--ink); color: #fff; box-shadow: 0 16px 36px rgba(23, 64, 42, 0.18); display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 700; }
 
       /* Leppy reads the old system */
       #legacy .p-head { top: 84px; font-size: 88px; }
@@ -129,6 +129,11 @@
       .figure .big { font-size: 112px; font-weight: 800; letter-spacing: -4px; line-height: 1.05; font-variant-numeric: tabular-nums; }
       .figure .was { font-size: 42px; font-weight: 600; color: var(--muted); }
       .figure .was s { text-decoration-thickness: 3px; }
+      #card-2 .figure .big { font-size: 88px; letter-spacing: -3px; }
+      .also { font-size: 33px; font-weight: 700; color: var(--accent); }
+      .claim { font-size: 36px; font-weight: 700; margin-top: 20px; padding-top: 18px; border-top: 3px solid var(--ring); }
+      .claim b { font-weight: 800; }
+      #card-2 .pill { margin-top: 14px; }
 
       /* Who is in the chain, and whose phone this is */
       .chain { position: absolute; left: 0; top: 770px; width: 1030px; }
@@ -161,7 +166,7 @@
       .send { position: absolute; right: 6px; top: 6px; width: 46px; height: 46px; border-radius: 50%; background: var(--mine); }
       .send::before { content: ""; position: absolute; left: 21px; top: 12px; width: 5px; height: 23px; background: #fff; border-radius: 2px; }
       .send::after { content: ""; position: absolute; left: 15px; top: 12px; width: 12px; height: 12px; border: solid #fff; border-width: 5px 0 0 5px; transform: rotate(45deg); border-radius: 2px; }
-      #tap { position: absolute; right: -9px; top: -9px; width: 76px; height: 76px; border-radius: 50%; background: rgba(11, 132, 255, 0.35); border: 4px solid var(--mine); }
+      #tap { position: absolute; left: 50%; top: 50%; margin: -38px 0 0 -38px; width: 76px; height: 76px; border-radius: 50%; background: rgba(11, 132, 255, 0.35); border: 4px solid var(--mine); }
       .who { position: absolute; left: 1130px; top: 982px; width: 790px; height: 64px; }
       .who span { position: absolute; left: 50%; top: 0; white-space: nowrap; font-size: 32px; font-weight: 700; color: #fff; background: var(--ink); border-radius: 999px; padding: 12px 30px; }
 
@@ -171,15 +176,15 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="leppy" data-start="0" data-duration="108" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="leppy" data-start="0" data-duration="94.4" data-width="1920" data-height="1080">
       <div class="blob a"></div>
       <div class="blob b"></div>
 
-      <section id="front" class="clip" data-start="0" data-duration="39.6" data-track-index="1">
+      <section id="front" class="clip" data-start="0" data-duration="34.2" data-track-index="1">
         <div class="scene" id="aud">
           <div class="center">
-            <div class="for-big" id="aud-1">For large retail chains.</div>
-            <div class="for-sub" id="aud-2">Many stores, regions and departments,<br />and the people who run them.</div>
+            <div class="for-big" id="aud-1">Running a grocery chain means<br />hundreds of decisions a day.</div>
+            <div class="for-sub" id="aud-2">Across many stores, regions and departments.</div>
             <div class="shops"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
         </div>
@@ -245,7 +250,7 @@
         </div>
       </section>
 
-      <section id="stage" class="clip" data-start="39.6" data-duration="58.4" data-track-index="1">
+      <section id="stage" class="clip" data-start="34.2" data-duration="51.6" data-track-index="1">
         <div class="copy">
           <div class="beat" id="beat-1">
             <div class="eyebrow">A voice note from the dock</div>
@@ -256,7 +261,7 @@
                 <div class="said">“Earthy Boys truck just left. Invoice says 15 cases of romaine but only 12 came off, and 2 are slimy.”</div>
               </div>
               <div class="card alt" id="card-1b">
-                <div class="ctitle">Vendor claim · Earthy Boys</div>
+                <div class="ctitle">Vendor credit claim · Earthy Boys</div>
                 <div class="figure"><span class="big">$140</span></div>
                 <div class="pill wait">Waiting for the regional manager</div>
               </div>
@@ -269,9 +274,11 @@
             <div class="cards">
               <div class="card" id="card-2">
                 <div class="cue sys">FROM THE 1999 SYSTEM</div>
-                <div class="ctitle">Romaine thrown out, per store, per day</div>
+                <div class="ctitle">Why it adds up · romaine thrown out, a store a day</div>
                 <div class="figure"><span class="big" id="waste">$3.14</span><span class="was" id="waste-was">was <s>$3.14</s></span></div>
-                <div class="pill" id="approved"><i class="ok"></i>Approved by a person</div>
+                <div class="also" id="pattern">2 stores claimed Earthy Boys romaine in 7 days</div>
+                <div class="claim" id="claim-line">Vendor credit claim · Kitsilano · <b>$140</b></div>
+                <div class="pill" id="approved"><i class="ok"></i>Approved by a person</div><div class="pill wait" id="to-ap">Sent to Accounts Payable</div>
               </div>
             </div>
           </div>
@@ -326,31 +333,31 @@
             <div class="bar"><i></i><b>Leppy</b></div>
 
             <div class="thread" id="thread-1">
-              <div class="msg me voice" data-at="0.8"><i class="play"></i><span class="wave" id="wave"></span><span class="len">0:08</span></div>
-              <div class="msg leppy typing" data-at="7.2" data-until="8.0"><i></i><i></i><i></i></div>
-              <div class="msg leppy" data-at="8.0">The claim is filed for Earthy Boys, invoice 88412: $140 in total. It's waiting for your regional manager's approval.</div>
+              <div class="msg me voice" data-at="0.7"><i class="play"></i><span class="wave" id="wave"></span><span class="len">0:08</span></div>
+              <div class="msg leppy typing" data-at="6.4" data-until="7.1"><i></i><i></i><i></i></div>
+              <div class="msg leppy" data-at="7.1">The claim is filed for Earthy Boys, invoice 88412: $140 in total. It's waiting for your regional manager's approval.</div>
             </div>
 
             <div class="thread" id="thread-2">
               <div class="msg leppy" data-at="0.6">Claim 8 from Kitsilano: Earthy Boys Produce, $140. 2 stores in your region have claimed Earthy Boys romaine in the last 7 days. Approve it?</div>
-              <div class="msg me" data-at="10.0">yes</div>
+              <div class="msg me" data-at="9.4">yes</div>
             </div>
 
             <div class="thread" id="thread-4">
               <div class="msg leppy" data-at="0.6">Kitsilano spotted Whole Foods selling romaine hearts 3ct at $3.49. We're at $4.49. Matching drops the margin from 48% to 33%. Match it?</div>
-              <div class="msg me" data-at="8.4">match</div>
+              <div class="msg me" data-at="7.4">match</div>
             </div>
 
             <div class="thread" id="thread-5">
-              <div class="msg leppy" data-at="10.2">Price change: romaine hearts 3ct goes to $3.49 from tomorrow morning. Change the shelf tags before opening.</div>
+              <div class="msg leppy" data-at="9.0">Price change: romaine hearts 3ct goes to $3.49 from tomorrow morning. Change the shelf tags before opening.</div>
             </div>
 
             <div class="thread" id="thread-6">
-              <div class="msg me photo" data-at="0.7"><img src="assets/par-sheet-photo.jpg" alt="" /></div>
-              <div class="msg leppy typing" data-at="1.3" data-until="2.1"><i></i><i></i><i></i></div>
-              <div class="msg leppy" data-at="2.1">Got your par sheet for week of Nov 30 and saved it: 28 numbers added.</div>
-              <div class="msg leppy" data-at="7.2">Turkey club: par 40, sells about 28, about 12 a day thrown out: $1,123 a month.</div>
-              <div class="msg me" data-at="13.4">set turkey club to 31</div>
+              <div class="msg me photo" data-at="0.6"><img src="assets/par-sheet-photo.jpg" alt="" /></div>
+              <div class="msg leppy typing" data-at="1.1" data-until="1.8"><i></i><i></i><i></i></div>
+              <div class="msg leppy" data-at="1.8">Got your par sheet for week of Nov 30 and saved it: 28 numbers added.</div>
+              <div class="msg leppy" data-at="6.1">Turkey club: par 40, sells about 28, about 12 a day thrown out: $1,123 a month.</div>
+              <div class="msg me" data-at="11.6">set turkey club to 31</div>
             </div>
 
             <div class="composer" id="composer"><span class="hint" id="hint">iMessage</span><div class="send"><div id="tap"></div></div></div>
@@ -359,7 +366,7 @@
         <div class="who" id="who"></div>
       </section>
 
-      <section id="outro" class="clip" data-start="98" data-duration="10" data-track-index="1">
+      <section id="outro" class="clip" data-start="85.8" data-duration="8.6" data-track-index="1">
         <div class="center" style="right: 600px">
           <div class="avatar" id="outro-avatar" style="width: 150px; height: 150px"></div>
           <div class="wordmark" id="outro-word">Text Leppy.</div>
@@ -367,7 +374,7 @@
           <div class="nos" id="outro-nos">No app. No login. No rollout.</div>
           <div class="built" id="outro-built">
             Built on
-            <div class="lockup"><img src="assets/vercel-mark.svg" alt="Vercel" /><i class="slash"></i><img src="assets/eve-logo.svg" alt="eve" />Vercel Eve</div>
+            <div class="lockup"><img src="assets/eve-logo.svg" alt="eve" /></div>
             and
             <div class="lockup"><img class="keiki" src="assets/keiki-mark.svg" alt="" />Keiki</div>
           </div>
@@ -384,29 +391,29 @@
     <script>
       window.__timelines = window.__timelines || {};
 
-      const TOTAL = 108;
+      const TOTAL = 94.4;
       const GAP = 12;
       const INK = "#17402a";
 
       // When each part starts, in seconds.
-      const T = { aud: 0, p1: 4.6, p2: 11.8, p3: 18.2, meet: 22.0, legacy: 28.2, b1: 39.6, b2: 54.2, b4: 67.0, deli: 82.6, out: 98.0 };
+      const T = { aud: 0, p1: 4.4, p2: 10.4, p3: 15.8, meet: 19.0, legacy: 24.4, b1: 34.2, b2: 46.8, b4: 58.6, deli: 72.2, out: 85.8 };
       // Within the deli beat, the old system's answer follows the paper.
-      const TURKEY = T.deli + 6.9;
+      const TURKEY = T.deli + 5.8;
 
       // Whose phone is on screen, from when, and which people in the chain that is.
       const HOLDERS = [
         { at: T.b1, label: "Produce manager · Kitsilano", chips: ["chip-pk"] },
         { at: T.b2, label: "Produce regional manager · Vancouver West", chips: ["chip-rp"] },
-        { at: T.b4 + 9.6, label: "Store and produce managers · Vancouver West", chips: ["chip-sk", "chip-sp", "chip-pk", "chip-pp"] },
+        { at: T.b4 + 8.4, label: "Store and produce managers · Vancouver West", chips: ["chip-sk", "chip-sp", "chip-pk", "chip-pp"] },
         { at: T.deli, label: "Deli manager · Kitsilano", chips: ["chip-dk"] },
       ];
 
       // Replies a person types and sends: the text sits in the box, a tap lands
       // on the send button, then the bubble (a .msg.me at the same time) appears.
       const SENDS = [
-        { at: T.b2 + 10.0, text: "yes" },
-        { at: T.b4 + 8.4, text: "match" },
-        { at: T.deli + 13.4, text: "set turkey club to 31" },
+        { at: T.b2 + 9.4, text: "yes" },
+        { at: T.b4 + 7.4, text: "match" },
+        { at: T.deli + 11.6, text: "set turkey club to 31" },
       ];
 
       // Heights of the voice note's bars, in pixels.
@@ -503,16 +510,16 @@
         scene(tl, "#p1", t, T.p2);
         rise(tl, "#p1-a", t + 0.2, 40);
         tl.fromTo("#p1 .node, #p1 .link", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.35, stagger: 0.05, ease: "power2.out" }, t + 0.4);
-        pop(tl, "#decision", t + 1.0);
+        pop(tl, "#decision", t + 0.8);
         [0.8, 0.6, 0.4, 0.2, 0].forEach((a, i) => {
-          tl.to("#decision", { x: (i + 1) * 288, opacity: a, scale: 1 - (i + 1) * 0.08, duration: 0.4, ease: "power2.inOut" }, t + 1.6 + i * 0.45);
+          tl.to("#decision", { x: (i + 1) * 288, opacity: a, scale: 1 - (i + 1) * 0.08, duration: 0.36, ease: "power2.inOut" }, t + 1.3 + i * 0.4);
         });
-        tl.to("#p1-a", { autoAlpha: 0, y: -24, duration: 0.25 }, t + 3.3);
-        rise(tl, "#p1-b", t + 3.55, 40);
-        pop(tl, "#lost", t + 3.9);
+        tl.to("#p1-a", { autoAlpha: 0, y: -24, duration: 0.25 }, t + 2.8);
+        rise(tl, "#p1-b", t + 3.05, 40);
+        pop(tl, "#lost", t + 3.3);
         gsap.set("#back", { autoAlpha: 0 });
-        tl.fromTo("#back", { autoAlpha: 0, clipPath: "inset(-30px 0 -30px 100%)" }, { autoAlpha: 1, clipPath: "inset(-30px 0 -30px 0%)", duration: 0.6, ease: "power2.out" }, t + 4.3);
-        rise(tl, "#back-label", t + 4.4, 20);
+        tl.fromTo("#back", { autoAlpha: 0, clipPath: "inset(-30px 0 -30px 100%)" }, { autoAlpha: 1, clipPath: "inset(-30px 0 -30px 0%)", duration: 0.5, ease: "power2.out" }, t + 3.5);
+        rise(tl, "#back-label", t + 3.6, 20);
 
         // 2. A person stuck at the old screen, and the clipboard.
         t = T.p2;
@@ -522,16 +529,16 @@
         tl.fromTo("#p2 .glass div", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.05, stagger: 0.14 }, t + 0.6);
         tl.fromTo("#p2 .sitter", { y: 80, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out" }, t + 0.5);
         tl.fromTo("#p2 .wait-dial", { scale: 0, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, ease: "back.out(2)" }, t + 0.9);
-        tl.fromTo("#p2-hand", { rotation: 0 }, { rotation: 1440, duration: 5.2, ease: "none" }, t + 1.0);
-        tl.fromTo("#p2 .snap", { y: 60, autoAlpha: 0, rotation: 9 }, { y: 0, autoAlpha: 1, rotation: 3, duration: 0.6, ease: "power3.out" }, t + 2.6);
-        tl.fromTo("#p2 .p-label", { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, stagger: 1.6 }, t + 1.2);
+        tl.fromTo("#p2-hand", { rotation: 0 }, { rotation: 1440, duration: 4.3, ease: "none" }, t + 1.0);
+        tl.fromTo("#p2 .snap", { y: 60, autoAlpha: 0, rotation: 9 }, { y: 0, autoAlpha: 1, rotation: 3, duration: 0.6, ease: "power3.out" }, t + 2.0);
+        tl.fromTo("#p2 .p-label", { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, stagger: 1.3 }, t + 1.0);
 
         // 3. The gap.
         t = T.p3;
         scene(tl, "#p3", t, T.meet);
         tl.fromTo("#p3 .p-soft", { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out" }, t + 0.1);
-        tl.fromTo("#p3 .p-big", { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out" }, t + 1.1);
-        tl.fromTo("#p3 .level", { y: -30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, stagger: 0.2, ease: "back.out(1.5)" }, t + 1.4);
+        tl.fromTo("#p3 .p-big", { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out" }, t + 0.9);
+        tl.fromTo("#p3 .level", { y: -30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, stagger: 0.18, ease: "back.out(1.5)" }, t + 1.1);
 
         // ---- Meet Leppy ----
         t = T.meet;
@@ -539,8 +546,8 @@
         tl.fromTo("#meet-avatar", { scale: 0, rotation: -25 }, { scale: 1, rotation: 0, duration: 0.6, ease: "back.out(1.7)" }, t + 0.1);
         rise(tl, "#meet-0", t + 0.3, 50);
         rise(tl, "#meet-1", t + 0.7, 40);
-        rise(tl, "#meet-2", t + 2.2);
-        pop(tl, "#meet-3", t + 3.8);
+        rise(tl, "#meet-2", t + 1.8);
+        pop(tl, "#meet-3", t + 3.0);
 
         // ---- Leppy reads the old system as it is ----
         t = T.legacy;
@@ -548,14 +555,14 @@
         tl.fromTo("#legacy .p-head", { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out" }, t + 0.1);
         tl.fromTo("#legacy .crt", { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "power3.out" }, t + 0.3);
         tl.fromTo("#legacy .glass div", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.05, stagger: 0.16 }, t + 0.7);
-        tl.fromTo("#legacy .traits span", { scale: 0.5, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, stagger: 0.7, ease: "back.out(2)" }, t + 2.0);
+        tl.fromTo("#legacy .traits span", { scale: 0.5, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, stagger: 0.6, ease: "back.out(2)" }, t + 1.7);
         // The two rows that matter light up and come out as a sentence.
-        tl.to("#legacy .hit", { backgroundColor: "#45f082", color: "#04140a", duration: 0.3, stagger: 0.15 }, t + 4.3);
+        tl.to("#legacy .hit", { backgroundColor: "#45f082", color: "#04140a", duration: 0.3, stagger: 0.15 }, t + 3.6);
         gsap.set("#pipe", { autoAlpha: 0 });
-        tl.fromTo("#pipe", { autoAlpha: 0, clipPath: "inset(-30px 100% -30px 0)" }, { autoAlpha: 1, clipPath: "inset(-30px -30px -30px 0)", duration: 0.4, ease: "power2.out" }, t + 4.6);
-        rise(tl, "#legacy .from", t + 4.8, 20);
-        pop(tl, "#say", t + 4.9);
-        rise(tl, "#say-cue", t + 5.5, 14);
+        tl.fromTo("#pipe", { autoAlpha: 0, clipPath: "inset(-30px 100% -30px 0)" }, { autoAlpha: 1, clipPath: "inset(-30px -30px -30px 0)", duration: 0.4, ease: "power2.out" }, t + 3.9);
+        rise(tl, "#legacy .from", t + 4.1, 20);
+        pop(tl, "#say", t + 4.2);
+        rise(tl, "#say-cue", t + 4.8, 14);
 
         // ---- The demo ----
         tl.fromTo("#phone", { y: 1100, rotation: 6 }, { y: 0, rotation: 0, duration: 0.8, ease: "power3.out" }, T.b1);
@@ -594,8 +601,8 @@
 
         buildThread(tl, "thread-1", T.b1, T.b1 + 0.6, T.b2);
         buildThread(tl, "thread-2", T.b2, T.b2 + 0.3, T.b4);
-        buildThread(tl, "thread-4", T.b4, T.b4 + 0.3, T.b4 + 9.6);
-        buildThread(tl, "thread-5", T.b4, T.b4 + 9.9, T.deli);
+        buildThread(tl, "thread-4", T.b4, T.b4 + 0.3, T.b4 + 8.4);
+        buildThread(tl, "thread-5", T.b4, T.b4 + 8.7, T.deli);
         buildThread(tl, "thread-6", T.deli, T.deli + 0.3, T.out - 0.2);
 
         // A person types a reply and taps send.
@@ -608,60 +615,65 @@
           gsap.set(span, { autoAlpha: 0 });
           tl.to("#hint", { autoAlpha: 0, duration: 0.1 }, s.at - 1.0);
           tl.to(span, { autoAlpha: 1, duration: 0.15 }, s.at - 1.0);
-          tl.fromTo("#tap", { scale: 0.5, autoAlpha: 0.9 }, { scale: 1.9, autoAlpha: 0, duration: 0.45, ease: "power2.out" }, s.at - 0.3);
-          tl.fromTo(".send", { scale: 1 }, { scale: 0.78, duration: 0.1, repeat: 1, yoyo: true }, s.at - 0.3);
+          // immediateRender off: otherwise the ring sits visible until its first tap.
+          tl.fromTo("#tap", { scale: 0.5, autoAlpha: 0.9 }, { scale: 1.9, autoAlpha: 0, duration: 0.45, ease: "power2.out", immediateRender: false }, s.at - 0.3);
+          tl.fromTo(".send", { scale: 1 }, { scale: 0.78, duration: 0.1, repeat: 1, yoyo: true, immediateRender: false }, s.at - 0.3);
           tl.to(span, { autoAlpha: 0, duration: 0.1 }, s.at);
           tl.to("#hint", { autoAlpha: 1, duration: 0.1 }, s.at + 0.1);
         }
 
         // Unprompted texts make the phone buzz.
-        for (const at of [T.b2 + 0.6, T.b4 + 0.6, T.b4 + 10.2]) {
+        for (const at of [T.b2 + 0.6, T.b4 + 0.6, T.b4 + 9.0]) {
           tl.fromTo("#phone", { x: 0 }, { x: 8, duration: 0.05, repeat: 7, yoyo: true, ease: "none" }, at);
         }
 
         // 1. A voice note plays; what was said shows on the left, then the claim.
         t = T.b1;
-        tl.fromTo("#wave i", { opacity: 0.45 }, { opacity: 1, duration: 0.15, stagger: 0.18, ease: "none" }, t + 1.0);
-        rise(tl, "#card-1a", t + 1.0);
-        tl.to("#card-1a", { autoAlpha: 0, y: -20, duration: 0.3 }, t + 7.8);
-        rise(tl, "#card-1b", t + 8.3);
+        tl.fromTo("#wave i", { opacity: 0.45 }, { opacity: 1, duration: 0.15, stagger: 0.16, ease: "none" }, t + 0.9);
+        rise(tl, "#card-1a", t + 0.9);
+        tl.to("#card-1a", { autoAlpha: 0, y: -20, duration: 0.3 }, t + 6.9);
+        rise(tl, "#card-1b", t + 7.4);
 
         // 2. The pattern across stores, then the approval.
         t = T.b2;
-        rise(tl, "#card-2", t + 5.0);
+        rise(tl, "#card-2", t + 4.2);
         gsap.set("#waste-was", { autoAlpha: 0 });
         const waste = document.getElementById("waste");
         const w = { v: 3.14 };
-        tl.to(w, { v: 12.42, duration: 1.2, ease: "power2.inOut", onUpdate: () => (waste.textContent = "$" + w.v.toFixed(2)) }, t + 5.8);
-        tl.to("#waste", { color: "#e07a3f", duration: 0.4 }, t + 5.8);
-        tl.to("#waste-was", { autoAlpha: 1, duration: 0.3 }, t + 6.8);
-        pop(tl, "#approved", t + 10.3);
+        tl.to(w, { v: 12.42, duration: 1.1, ease: "power2.inOut", onUpdate: () => (waste.textContent = "$" + w.v.toFixed(2)) }, t + 4.8);
+        tl.to("#waste", { color: "#e07a3f", duration: 0.4 }, t + 4.8);
+        tl.to("#waste-was", { autoAlpha: 1, duration: 0.3 }, t + 5.7);
+        rise(tl, "#pattern", t + 6.1, 12);
+        // What the person is asked to approve is the credit claim, not the waste.
+        rise(tl, "#claim-line", t + 6.9, 12);
+        pop(tl, "#approved", t + 9.7);
+        pop(tl, "#to-ap", t + 10.3);
 
         // 4. The margin falls as the regional manager reads the sums, then the
         //    decision goes back down as a shelf tag.
         t = T.b4;
-        rise(tl, "#card-4", t + 3.2);
+        rise(tl, "#card-4", t + 2.8);
         const pct = document.getElementById("pct");
         const count = { v: 48 };
         gsap.set("#pct-was", { autoAlpha: 0 });
-        tl.to(count, { v: 33, duration: 1.1, ease: "power2.inOut", onUpdate: () => (pct.textContent = Math.round(count.v)) }, t + 4.0);
-        tl.to("#card-4 .big", { color: "#e07a3f", duration: 0.4 }, t + 4.0);
-        tl.to("#pct-was", { autoAlpha: 1, duration: 0.3 }, t + 4.9);
-        pop(tl, "#matched", t + 8.7);
-        pop(tl, "#tag", t + 10.8);
+        tl.to(count, { v: 33, duration: 1.1, ease: "power2.inOut", onUpdate: () => (pct.textContent = Math.round(count.v)) }, t + 3.4);
+        tl.to("#card-4 .big", { color: "#e07a3f", duration: 0.4 }, t + 3.4);
+        tl.to("#pct-was", { autoAlpha: 1, duration: 0.3 }, t + 4.3);
+        pop(tl, "#matched", t + 7.7);
+        pop(tl, "#tag", t + 9.5);
 
         // 5. Paper, read from a photo.
-        rise(tl, "#card-5", T.deli + 2.4);
+        rise(tl, "#card-5", T.deli + 2.1);
 
         // 6. The par comes down when the deli manager says so.
         t = T.deli;
-        rise(tl, "#card-6", t + 7.6);
+        rise(tl, "#card-6", t + 6.5);
         const par = document.getElementById("par");
         const p = { v: 40 };
         gsap.set("#par-was", { autoAlpha: 0 });
-        tl.to(p, { v: 31, duration: 0.6, ease: "power2.inOut", onUpdate: () => (par.textContent = Math.round(p.v)) }, t + 13.6);
-        tl.to("#par-was", { autoAlpha: 1, duration: 0.3 }, t + 13.9);
-        pop(tl, "#set", t + 13.8);
+        tl.to(p, { v: 31, duration: 0.6, ease: "power2.inOut", onUpdate: () => (par.textContent = Math.round(p.v)) }, t + 11.8);
+        tl.to("#par-was", { autoAlpha: 1, duration: 0.3 }, t + 12.1);
+        pop(tl, "#set", t + 12.0);
 
         // Hand the stage to the close.
         tl.to("#phone", { y: 1100, rotation: -5, duration: 0.45, ease: "power2.in" }, T.out - 0.45);
@@ -672,10 +684,10 @@
         tl.fromTo("#outro-avatar", { scale: 0 }, { scale: 1, duration: 0.6, ease: "back.out(1.7)" }, t + 0.1);
         rise(tl, "#outro-word", t + 0.4, 60);
         rise(tl, "#outro-tag", t + 1.0);
-        rise(tl, "#outro-nos", t + 2.2);
-        rise(tl, "#outro-built", t + 3.0);
-        rise(tl, "#outro-qr", t + 1.6, 40);
-        rise(tl, "#outro-fine", t + 3.4, 10);
+        rise(tl, "#outro-nos", t + 1.9);
+        rise(tl, "#outro-built", t + 2.5);
+        rise(tl, "#outro-qr", t + 1.2, 40);
+        rise(tl, "#outro-fine", t + 2.9, 10);
 
         window.__timelines.leppy = tl;
       }
