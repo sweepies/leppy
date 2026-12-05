@@ -23,3 +23,24 @@ export async function acknowledge(ctx: TurnCtx, kind: string, text: string): Pro
     // The acknowledgement is a courtesy. The answer still follows.
   }
 }
+
+/**
+ * Text the person a finished line as the turn's whole reply, from a tool. True
+ * only when Keiki took it: the tool then marks its result `sent_as_reply` and
+ * ends the turn (`endsTurn: sentAsReply`), which saves the model call that
+ * would only have repeated the line, about 1.4 seconds. False outside a Keiki
+ * turn (the board, the evals) or if the send fails: the model then writes the
+ * reply as usual. Sent at most once per turn and kind.
+ */
+export async function replyFromTool(ctx: TurnCtx, kind: string, text: string): Promise<boolean> {
+  const client = turnClient(ctx);
+  if (!client) return false;
+  const turnId = String(ctx.session.auth.current?.attributes?.keikiTurnId ?? "");
+  try {
+    return (await client.message(text, { idempotencyKey: `${turnId}:reply:${kind}` })).ok;
+  } catch {
+    return false;
+  }
+}
+
+export const sentAsReply = (output: unknown) => (output as { sent_as_reply?: boolean } | null)?.sent_as_reply === true;
