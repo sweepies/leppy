@@ -65,7 +65,7 @@ export default defineDynamic(async (ctx) => {
     const { user: u } = await callerNow(phone);
     if (!u) {
       return defineInstructions({
-        content: "# Who is texting right now\n\nSomeone new, not yet registered. Call `my_status` before anything else: it registers them and gives you their role and welcome.",
+        content: "# Who is texting right now\n\nSomeone new, not yet registered. Call `what_can_you_do` before anything else: it registers them, deals them their job and sends their welcome as cards.",
       });
     }
     const where = u.str_nbr ? `, FreshyMart ${(await allStores()).get(Number(u.str_nbr))?.name ?? `store ${u.str_nbr}`}` : "";
