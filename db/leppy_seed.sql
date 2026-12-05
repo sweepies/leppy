@@ -120,3 +120,148 @@ from orgs o, _today t
 where o.name = 'FreshyMart';
 
 drop table _today, _str;
+
+-- ---------------------------------------------------------------------------
+-- Saved queries: the starter set, so Leppy answers the common questions
+-- without working out the legacy schema again. run_saved_query runs them.
+--
+-- Table names carry no schema: the runner puts each legacy table in front of
+-- the query already limited to the stores the person may see. Parameters
+-- named str_nbr and rgn_cd are held to the person's own scope, and `today` is
+-- filled with the story's date as YYYYMMDD.
+-- ---------------------------------------------------------------------------
+
+insert into saved_queries (org_id, name, description, sql, params)
+select o.id, v.name, v.description, v.sql, v.params::jsonb
+from orgs o, (values
+  (
+    'dept_sales_yesterday',
+    'Yesterday''s sales for each department at one store, against the same day last year and against budget, with percent differences.',
+    $q$with w as (select to_char(to_date($2::numeric::text, 'YYYYMMDD') - 1, 'YYYYMMDD')::numeric as yday)
+select h.bus_dt, h.dept_cd, d.dept_desc, h.sls_amt, h.ly_sls_amt,
+       round(100 * (h.sls_amt - h.ly_sls_amt) / nullif(h.ly_sls_amt, 0), 1) as vs_ly_pct,
+       h.bdgt_amt,
+       round(100 * (h.sls_amt - h.bdgt_amt) / nullif(h.bdgt_amt, 0), 1) as vs_bdgt_pct,
+       h.txn_cnt
+from sls_dly_hdr h
+join w on h.bus_dt = w.yday
+join dept_mstr d using (dept_cd)
+where h.str_nbr = $1
+order by h.dept_cd$q$,
+    '["str_nbr", "today"]'
+  ),
+  (
+    'today_deliveries_and_catering',
+    'Everything arriving or going out at one store today: each line of every purchase order due today (kind DELIVERY, cases and dollars) and every catering order for pickup today (kind CATERING). tm is HHMM.',
+    $q$with w as (select $2::numeric as today)
+select 'DELIVERY' as kind, h.po_nbr as ref_nbr, v.vnd_nm as who, h.exp_dlvr_tm as tm, c.cd_desc as status,
+       d.ln_nbr, i.itm_desc as descr, d.ord_qty as cases, round(d.ord_qty * d.cs_cst_amt, 2) as amt
+from po_hdr h
+join w on h.exp_dlvr_dt = w.today
+join vnd_mstr v using (vnd_id)
+join po_dtl d using (po_nbr)
+join itm_mstr i using (itm_nbr)
+left join cd_lkup c on c.cd_typ = 'PO_STAT' and c.cd_val = h.stat_cd
+where h.str_nbr = $1
+union all
+select 'CATERING', o.ord_nbr, o.cust_nm, o.pkup_tm, c.cd_desc, null::numeric, o.ord_desc, null::numeric, o.ord_amt
+from ctrg_ord o
+join w on o.pkup_dt = w.today
+left join cd_lkup c on c.cd_typ = 'CTRG_STAT' and c.cd_val = o.stat_cd
+where o.str_nbr = $1
+order by kind desc, tm, ref_nbr, ln_nbr$q$,
+    '["str_nbr", "today"]'
+  ),
+  (
+    'item_spoilage_by_store',
+    'Spoilage of one item at every store in a region: the last 7 days against a normal week from the 3 weeks before, in units, dollars and percent of units sold. times_normal above 2 means something changed. itm_nbr defaults to romaine hearts (40001001).',
+    $q$with w as (
+  select $3::numeric as today,
+         to_char(to_date($3::numeric::text, 'YYYYMMDD') - 7, 'YYYYMMDD')::numeric as d7,
+         to_char(to_date($3::numeric::text, 'YYYYMMDD') - 28, 'YYYYMMDD')::numeric as d28,
+         coalesce($2::numeric, 40001001) as itm
+), sp as (
+  select k.str_nbr,
+         sum(k.shrk_qty) filter (where k.bus_dt >= w.d7) as q7, sum(k.shrk_amt) filter (where k.bus_dt >= w.d7) as a7,
+         sum(k.shrk_qty) filter (where k.bus_dt < w.d7) as q21, sum(k.shrk_amt) filter (where k.bus_dt < w.d7) as a21
+  from shrk_dly k, w
+  where k.itm_nbr = w.itm and k.rsn_cd = 'SP' and k.bus_dt >= w.d28 and k.bus_dt < w.today
+  group by k.str_nbr
+), sl as (
+  select d.str_nbr,
+         sum(d.unt_qty) filter (where d.bus_dt >= w.d7) as u7, sum(d.unt_qty) filter (where d.bus_dt < w.d7) as u21
+  from sls_dly_dtl d, w
+  where d.itm_nbr = w.itm and d.bus_dt >= w.d28 and d.bus_dt < w.today
+  group by d.str_nbr
+)
+select s.str_nbr, s.str_nm, i.itm_desc, v.vnd_nm,
+       coalesce(sp.q7, 0) as spoiled_units_last_7d,
+       coalesce(sp.a7, 0) as spoiled_dollars_last_7d,
+       round(100 * coalesce(sp.q7, 0) / nullif(sl.u7, 0), 1) as pct_of_sold_last_7d,
+       round(coalesce(sp.q21, 0) / 3, 1) as spoiled_units_normal_week,
+       round(coalesce(sp.a21, 0) / 3, 2) as spoiled_dollars_normal_week,
+       round(100 * coalesce(sp.q21, 0) / nullif(sl.u21, 0), 1) as pct_of_sold_normal,
+       round(coalesce(sp.a7, 0) / nullif(sp.a21 / 3, 0), 1) as times_normal
+from str_mstr s
+cross join w
+join itm_mstr i on i.itm_nbr = w.itm
+join vnd_mstr v using (vnd_id)
+left join sp using (str_nbr)
+left join sl using (str_nbr)
+where s.rgn_cd = $1
+order by spoiled_dollars_last_7d desc$q$,
+    '["rgn_cd", "itm_nbr", "today"]'
+  ),
+  (
+    'deli_sold_and_thrown_out',
+    'Each deli item at one store over the last 28 days: units sold and thrown out per day, and dollars thrown out per day and per month. The legacy half only: par_advice adds what was made and a suggested par.',
+    $q$with w as (
+  select $2::numeric as today,
+         to_char(to_date($2::numeric::text, 'YYYYMMDD') - 28, 'YYYYMMDD')::numeric as d28
+), sl as (
+  select d.itm_nbr, sum(d.unt_qty) as sold
+  from sls_dly_dtl d, w
+  where d.str_nbr = $1 and d.bus_dt >= w.d28 and d.bus_dt < w.today
+  group by d.itm_nbr
+), sh as (
+  select k.itm_nbr, sum(k.shrk_qty) as qty, sum(k.shrk_amt) as amt
+  from shrk_dly k, w
+  where k.str_nbr = $1 and k.bus_dt >= w.d28 and k.bus_dt < w.today
+  group by k.itm_nbr
+)
+select i.itm_nbr, i.itm_desc,
+       sl.sold as sold_units_28d,
+       round(sl.sold / 28, 1) as sold_per_day,
+       coalesce(sh.qty, 0) as thrown_out_units_28d,
+       round(coalesce(sh.qty, 0) / 28, 1) as thrown_out_per_day,
+       round(coalesce(sh.amt, 0) / 28, 2) as thrown_out_dollars_per_day,
+       round(coalesce(sh.amt, 0) / 28 * 30) as thrown_out_dollars_per_month,
+       round(100 * coalesce(sh.qty, 0) / nullif(sl.sold + coalesce(sh.qty, 0), 0), 1) as thrown_out_pct_of_sold_plus_thrown
+from itm_mstr i
+join sl using (itm_nbr)
+left join sh using (itm_nbr)
+where i.dept_cd = 'DLI'
+order by thrown_out_dollars_per_month desc, i.itm_nbr$q$,
+    '["str_nbr", "today"]'
+  ),
+  (
+    'po_lines',
+    'The lines of a purchase order at one store: items, cases, cost per case and line total. Give po_nbr for one order, or leave po_nbr out for every order due at the store today.',
+    $q$select h.po_nbr, v.vnd_nm, h.ord_dt, h.exp_dlvr_dt, h.exp_dlvr_tm, c.cd_desc as status,
+       d.ln_nbr, d.itm_nbr, i.itm_desc, d.ord_qty as cases, d.cs_cst_amt,
+       round(d.ord_qty * d.cs_cst_amt, 2) as ln_amt,
+       d.ord_qty * i.cs_pk_qty as units, i.uom_cd
+from po_hdr h
+join vnd_mstr v using (vnd_id)
+join po_dtl d using (po_nbr)
+join itm_mstr i using (itm_nbr)
+left join cd_lkup c on c.cd_typ = 'PO_STAT' and c.cd_val = h.stat_cd
+where h.str_nbr = $1
+  and (h.po_nbr = $2::numeric or ($2::numeric is null and h.exp_dlvr_dt = $3::numeric))
+order by h.po_nbr, d.ln_nbr$q$,
+    '["str_nbr", "po_nbr", "today"]'
+  )
+) as v (name, description, sql, params)
+where o.name = 'FreshyMart'
+on conflict (org_id, name) do update
+  set description = excluded.description, sql = excluded.sql, params = excluded.params;

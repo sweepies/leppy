@@ -175,6 +175,22 @@ create table production_logs (
   unique (org_id, str_nbr, prod_date, itm_nbr)
 );
 
+-- What a photo of paperwork said. A save names its reading by token, and the
+-- same image is never read twice.
+create table paperwork_reads (
+  token       text primary key,
+  org_id      bigint not null references orgs,
+  kind        text not null check (kind in ('par_sheet', 'invoice')),
+  image_sha   text not null,
+  image_ref   text,
+  reading     jsonb not null,
+  read_by     bigint not null references users on delete cascade,
+  created_at  timestamptz not null default now(),
+  saved_at    timestamptz,
+  saved_by    bigint references users on delete set null
+);
+create index paperwork_reads_image on paperwork_reads (org_id, kind, image_sha, created_at);
+
 -- Queries leppy has worked out against the legacy schema and can reuse.
 create table saved_queries (
   org_id       bigint not null references orgs,
@@ -224,6 +240,26 @@ create index claims_vendor    on claims (org_id, vnd_id, submitted_at);
 create index claim_lines_item on claim_lines (itm_nbr, reason_cd);
 create index production_item  on production_logs (org_id, str_nbr, itm_nbr, prod_date);
 create index reminders_due    on reminders (due_at) where sent_at is null;
+
+-- ---------------------------------------------------------------------------
+-- Claims, directives and game master: additions.
+-- ---------------------------------------------------------------------------
+
+-- Switches the game master sets during the demo. 'texts_paused' = true stops
+-- proactive texts; notifications are still recorded and read out on the
+-- person's next turn. updated_by is a users.id, kept as a plain value.
+create table if not exists settings (
+  org_id      bigint not null references orgs,
+  key         text not null,
+  value       jsonb not null,
+  updated_by  bigint,
+  updated_at  timestamptz not null default now(),
+  primary key (org_id, key)
+);
+
+-- A directive for a department normally reaches that department's managers
+-- only. When this is true it also reaches the store managers (a recall).
+alter table directives add column if not exists audience_store_managers boolean not null default false;
 
 -- ---------------------------------------------------------------------------
 -- claim_slot: deal a role to a phone number.
