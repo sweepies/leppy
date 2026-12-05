@@ -1,6 +1,7 @@
 import { defineHook } from "eve/hooks";
 import { countTurn } from "../lib/caller";
-import { isNoticeTurn, turnClient } from "../lib/keiki";
+import { isNoticeTurn, turnClient, turnText } from "../lib/keiki";
+import { acknowledge } from "../lib/liveness";
 import { tickWatches } from "../lib/watch-clock";
 
 // A ceiling on how many turns one person can take in the demo, so a single
@@ -15,6 +16,10 @@ export default defineHook({
   events: {
     async "turn.started"(_event, ctx) {
       if (isNoticeTurn(ctx.turn)) return;
+      // Cards take a few seconds to draw. Saying so here, before the model has
+      // even been asked, is as early as Leppy can speak. briefing_cards sends the
+      // same acknowledgement under the same key, so the person gets it once.
+      if (/\bcards?\b/i.test(turnText(ctx.turn))) void acknowledge(ctx, "cards", "Putting your cards together.");
       // Every message from anyone also moves the watch clock along.
       void tickWatches();
       const phone = ctx.session.auth.current?.principalId;

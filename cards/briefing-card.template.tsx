@@ -3,7 +3,7 @@ import { Attachment } from '@message-ui/components';
 
 // One card of a FreshyMart briefing, rendered by Keiki's card service (Satori:
 // inline styles and flexbox only, and only the fonts Keiki provides).
-// __LEPPY_AVATAR__ is replaced with the avatar as a data URI by cards/publish.ts.
+// The avatar placeholder in the footer is replaced with a data URI by cards/publish.ts.
 
 type CardProps = {
   kicker: string;

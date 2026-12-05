@@ -10,10 +10,11 @@ import { AgentKit, type CapabilityManifest } from "@onkeiki/agents";
 // (Keiki dashboard, or the management API's "install capability" call).
 // Bump VERSION for every change: a version is pinned where it is installed.
 
-const VERSION = process.env.CARDS_VERSION ?? "1.0.0";
+const VERSION = process.env.CARDS_VERSION ?? "1.0.1";
 
 const avatar = `data:image/jpeg;base64,${readFileSync("assets/leppy-avatar-256.jpg").toString("base64")}`;
-const source = readFileSync("cards/briefing-card.template.tsx", "utf8").replace("__LEPPY_AVATAR__", avatar);
+const source = readFileSync("cards/briefing-card.template.tsx", "utf8").replaceAll("__LEPPY_AVATAR__", avatar);
+if (source.includes("__LEPPY_AVATAR__")) throw new Error("the avatar placeholder was not filled in");
 
 const slide = {
   kicker: { type: "string" },
