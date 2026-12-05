@@ -3,6 +3,7 @@ import { leppy, leppyTx, type Row } from "./db";
 import { describeRole, NotAllowed, type User } from "./identity";
 import { parReport, type ParLine } from "./legacy-data";
 import { notifyUser } from "./notify";
+import { SITE_URL } from "./site";
 
 // Pars: how many of each deli item a store makes a day.
 //
@@ -101,7 +102,7 @@ export async function setPar(user: User, input: SetParInput): Promise<Row> {
   if (regional) {
     // Stepping in: the store's deli manager and store manager hear it from their regional manager.
     const people = await leppy<{ id: string }>("select id from users where org_id = $1 and not is_bot and str_nbr = $2 and (role = 'store_manager' or (role = 'dept_manager' and dept_cd = 'DLI'))", [user.org_id, store]);
-    const body = `Your regional manager has changed the ${line.item} par at ${name} from ${outcome.was} to ${input.par}. ${why}${reason} Make ${input.par} from tomorrow. Reply got it.`.replace(/\s+/g, " ");
+    const body = `Your regional manager has changed the ${line.item} par at ${name} from ${outcome.was} to ${input.par}. ${why}${reason} Make ${input.par} from tomorrow. Your new par sheet: ${SITE_URL}/par-sheet/${store}`.replace(/\s+/g, " ");
     for (const p of people) if ((await notifyUser(p.id, { kind: "par_stepped_in", ref: `par:${outcome.id}`, body })).recorded) told++;
   } else {
     // The store changed its own par: the deli regional manager is kept in the picture.
@@ -122,6 +123,8 @@ export async function setPar(user: User, input: SetParInput): Promise<Row> {
     stepped_in: regional || undefined,
     told: regional ? `${told} at the store (deli manager and store manager)` : `${told} regional manager${told === 1 ? "" : "s"}`,
     starts: "tomorrow morning",
+    // The store's par sheet is drawn from the pars in force, so this change is already on it.
+    updated_par_sheet: `${SITE_URL}/par-sheet/${store}`,
   };
 }
 
