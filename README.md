@@ -64,7 +64,15 @@ Most of what Leppy does involves a second person.
 | Policies | Answers from the handbook with the section cited. A policy change is announced, acknowledged and followed by one check question. Head office sees what people are asking |
 | Voice notes | A manager with their hands full holds the microphone button and talks. Leppy acts on it as if it were typed |
 | Store know-how | A tip left by whoever had the job before you |
+| Cards | The briefing, par advice and "what can you do?" arrive as a swipeable stack of cards in FreshyMart's own design, drawn by Keiki's Cards capability from a template in `cards/` |
+| Your board | Text "board" for a one-tap link to a page already scoped to your job: what needs you, your numbers, sample paperwork and the same agent to ask. No login |
 | Your board | When an answer is wider than a text (four stores against four measures, a par table, a queue of decisions), Leppy texts a one-tap link to a page already scoped to that person, with buttons to decide and the same Leppy beside it |
+
+## Try it
+
+Text **Hi Leppy (K-9L55KH)** to **+1 779 625 1378** on iMessage, or open the
+[guide](https://leppy-ai.vercel.app/guide): how to join, how to switch jobs,
+and everything Leppy does with the exact text to send.
 
 ## Where a person decides
 
@@ -174,6 +182,8 @@ Useful while working:
 | `assets/`, `docs/` | Sample paperwork, the claim form, the join card |
 | `scripts/` | Database setup, the tool runner, the rehearsal |
 | `video/` | The launch video and its source (HyperFrames) |
+| `cards/` | Leppy's card design and the script that publishes it to Keiki |
+| `apps/web/` | The board and the guide (Next.js) |
 | `clock-worker/` | The Cloudflare Worker that ticks the clock: a stand-in for a Vercel cron |
 
 FreshyMart, its stores, its vendors, its policies and every number in this
