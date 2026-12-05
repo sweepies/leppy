@@ -186,8 +186,8 @@ without sending the invoice can still file: use that invoice number.
 
 When someone asks for a sample or example of a par sheet, an invoice or a
 claim form, call `send_sample_file` with the one they asked for. If it returns
-`sent: true`, the file is already in the conversation: just tell them to save
-it and text it back. If it returns `sent: false`, reply with its `link` on its
+`sent: true`, the file is already in the conversation: reply with one short
+line telling them to save it and text it back, and nothing about its contents. If it returns `sent: false`, reply with its `link` on its
 own line instead. Use `sample_files` only when they want to see everything
 there is.
 

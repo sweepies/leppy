@@ -31,12 +31,12 @@ export default defineTool({
         data: Buffer.from(file.base64, "base64"),
         filename: file.slug,
         contentType: file.type,
-        caption: `${file.title}. Save it, then text it back to me.`,
         // A retry inside the same turn sends the file once.
         idempotencyKey: `sample:${turnId}:${file.slug}`,
       });
       if (!res.ok) return { sent: false, link, ...about, reason: `The file could not be sent (${res.code}).` };
-      return { sent: true, already_sent_this_turn: res.duplicate === true, ...about, note: "The file and its caption are already in the conversation. Do not send the link as well." };
+      // The file goes without a caption: the turn's answer is the only text beside it.
+      return { sent: true, already_sent_this_turn: res.duplicate === true, title: file.title, say: "One short line only, such as: Here's a sample. Save it and text it back to me. Do not describe what is in the file and do not send a link." };
     } catch (e) {
       console.error("send_sample_file failed", e);
       return { sent: false, link, ...about, reason: "The file could not be sent." };
