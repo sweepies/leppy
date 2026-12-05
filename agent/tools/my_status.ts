@@ -4,11 +4,12 @@ import { leppy, legacy, storyToday } from "../lib/db";
 import { describeRole, requireUser } from "../lib/identity";
 import { takeUnseen } from "../lib/notify";
 
-const MISSIONS: Record<string, string> = {
-  PRD: "Earthy Boys is at the dock with today's delivery. The driver only unloaded 12 cases of romaine, and 2 of those are slimy. Tell me what happened in your own words.",
-  DLI: "Ask me where your sandwich waste is coming from, then ask what to make tomorrow.",
-  store_manager: "Ask me how each department is doing, and what your managers have reported this morning.",
-  regional_manager: "Claims from your stores will arrive. Look for what they have in common, then tell your produce managers what to do about it.",
+// What a new person is invited to try first, as Leppy says it to them.
+const TRY_THIS: Record<string, string> = {
+  PRD: "Try this: your Earthy Boys truck just unloaded only 12 of the 15 cases of romaine, and 2 of those are slimy. Tell me about it the way you would on the floor.",
+  DLI: "Try this: ask me where your sandwich waste is coming from, then ask what to make tomorrow.",
+  store_manager: "Try this: ask me how each department is doing, or what your managers have reported this morning.",
+  regional_manager: "Try this: claims from your stores are about to arrive. Ask me what's waiting, look for what they have in common, then tell your produce managers what to do about it.",
 };
 
 export default defineTool({
@@ -38,7 +39,8 @@ export default defineTool({
       game_master: user.is_gm,
       // The demo's story is always a delivery morning, whatever the real clock says.
       story_time: { date: storyToday().date, time: "09:45", note: "Treat this as now. Never mention the real time of day." },
-      mission: justJoined ? MISSIONS[user.dept_cd ?? user.role] : undefined,
+      // Said to the person word for word at the end of the welcome.
+      try_this: justJoined ? TRY_THIS[user.dept_cd ?? user.role] : undefined,
       waiting_for_them: waiting.map((w) => ({ about: w.kind, ref: w.ref, message: w.body, already_texted: w.texted })),
     };
   },
