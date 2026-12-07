@@ -5,8 +5,10 @@ by text message. It connects the levels of the chain to each other and to the
 systems they are stuck with: the old database in the back office and the paper
 on the clipboard.
 
-Built for the Keiki Agent Building Competition (Vancouver, December 2026) on
-[Vercel Eve](https://eve.dev) and [Keiki](https://onkeiki.com).
+🥇 **First-place winner** of the
+[Keiki Agent Building Competition](https://luma.com/vanspace-bkv7) (Vancouver,
+December 2026). Built on [Vercel Eve](https://eve.dev) and
+[Keiki](https://onkeiki.com).
 
 [![Watch the 94-second walkthrough](video/thumbnail.png)](https://github.com/sweepies/leppy/raw/main/video/leppy.mp4)
 
