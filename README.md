@@ -6,7 +6,7 @@ systems they are stuck with: the old database in the back office and the paper
 on the clipboard.
 
 🥇 **First-place winner** of the
-[Keiki Agent Building Competition](https://luma.com/vanspace-bkv7) (Vancouver,
+[Agent Building Competition](https://luma.com/vanspace-bkv7) (Vancouver,
 December 2026). Built on [Vercel Eve](https://eve.dev) and
 [Keiki](https://onkeiki.com).
 
